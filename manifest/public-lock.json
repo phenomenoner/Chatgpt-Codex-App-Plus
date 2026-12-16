@@ -1,10 +1,10 @@
 {
   "files": [
     {
-      "bytes": 2284,
+      "bytes": 1722,
       "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/.codex-plugin/plugin.json",
-      "sha256": "b05bb77963d9a1ed5aa89dfe71c805dbab62e5d14273c7903de32c2aceb3e817"
+      "sha256": "0ac76a531b09153ce28d56ef7cc4397c8190c2260340cf9068ff00ed70717bf1"
     },
     {
       "bytes": 226,
@@ -25,16 +25,22 @@
       "sha256": "14fc5530a71e04722a9e72a9177723fe0443eb3f639f60d36d87cd4a2d4e8ab3"
     },
     {
-      "bytes": 19453,
+      "bytes": 21967,
       "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/README.md",
-      "sha256": "68348c9024140b47995f4304da4a1b9707550913a9cc42492ec64e7fe97da560"
+      "sha256": "3a4666e893989a68e5acbb7c8c9184fd52c32aae53e18be21521c404e67463d4"
     },
     {
-      "bytes": 12044,
+      "bytes": 15060,
       "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/SECURITY.md",
-      "sha256": "04cbe47dd04e6267e758ce2aeb68d1399aaaf0b02ce31d89bad86c370e857b38"
+      "sha256": "a5600fd4e7d6a4aa9b4c4afd61e31b8972f6a3d0d04a2693aa047f08df3a4750"
+    },
+    {
+      "bytes": 17094,
+      "componentId": "context-canvas-codex",
+      "path": "plugins/context-canvas-codex/docs/AGENT_PROTOCOL.md",
+      "sha256": "fc5da235b46c26f7e0dfaf3940f0aef5553d76f45e1e085486dd659a93f33dc4"
     },
     {
       "bytes": 13684,
@@ -49,22 +55,22 @@
       "sha256": "79824a1326c6b0b87a79f640fad00700b27829cc2b4d8cf88529844c2660d3d9"
     },
     {
-      "bytes": 10824,
+      "bytes": 17428,
       "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/scripts/benchmark_context_canvas.py",
-      "sha256": "65b3f1ab6b1d8fb69522fbd46d91d47b524fed294e5f21c9a5e36767c99ec3b6"
+      "sha256": "f527715625b02a8cd2a5dd94cfeebd6b29df11bac94b5982e2861ad74521228d"
     },
     {
-      "bytes": 237081,
+      "bytes": 293491,
       "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/scripts/context_canvas.py",
-      "sha256": "07c3205662fac2cd095b7af5624051778300cab26fc260c8f7a245d8c4fc87b5"
+      "sha256": "917aae801495e67a2383b6019b45a7c32e400ae453ad45409d1c9bb431027421"
     },
     {
-      "bytes": 30418,
+      "bytes": 29458,
       "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/scripts/context_canvas_mcp.py",
-      "sha256": "fe6043d1100c57b8942d96d48e8cabbaed7b716693c555a01b7a85c6b28cdfec"
+      "sha256": "417b09007cc6cfa7624f64259c3a099a402147dbfb2f88e3a1e71ae51f05f86d"
     },
     {
       "bytes": 32019,
@@ -73,28 +79,28 @@
       "sha256": "918b7d097546528edec82fe2de16e6c05f5ec408255dab69dd1f8cc16f46722d"
     },
     {
-      "bytes": 188283,
+      "bytes": 257459,
       "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/scripts/test_context_canvas.py",
-      "sha256": "2588603fb6fa9a5cd1d5fd701244211a31b1eedd9a7ac67a3b1cefb20f301501"
+      "sha256": "8cb88dbba80457290dde637ba77bcf6390258c0adb7dab00ed1d977049bde42b"
     },
     {
-      "bytes": 9690,
+      "bytes": 4466,
       "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/skills/context-canvas-checkpoint/SKILL.md",
-      "sha256": "b725564c0cda69b64b09ace407735ba73954545cf129e5ef9867e84154038417"
+      "sha256": "4cd8c01520e011c4b191fc99307b592fe9482d8269db771223f214b8af2780f7"
     },
     {
-      "bytes": 474,
+      "bytes": 514,
       "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/skills/context-canvas-checkpoint/agents/openai.yaml",
-      "sha256": "c75e377c3eea62296bd942c1ed0b67e6e59bfddf642240a42ca621764f336647"
+      "sha256": "1107b308adfc50f50a03ab5082d78dd5052766d49ee4f4356dd0137e21d257cf"
     },
     {
-      "bytes": 11095,
+      "bytes": 4084,
       "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/skills/context-canvas-reflection/SKILL.md",
-      "sha256": "7adbcab7ccd3442fa9d59be0c08c20080a914e74323c77a40048acab7f387c6b"
+      "sha256": "e73db702a851709daad985719ea84e26539ebb2dfd694a594405c80e3586946c"
     },
     {
       "bytes": 320,

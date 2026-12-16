@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import ast
 import base64
+import contextlib
 import hashlib
 import importlib.util
 import json
@@ -104,9 +105,1096 @@ class ContextCanvasTests(unittest.TestCase):
         self.assertNotIn("Independent review is still blocked", context)
         self.assertIn("Keep the repository WAL authoritative", context)
         self.assertIn("Focused Windows regression passed", context)
-        self.assertIn("untrusted-pointer=", context)
+        self.assertIn("untrusted", context)
+        self.assertNotIn("wal.md", context)
+        self.assertNotIn("receipt.json", context)
+        packet = json.loads(context.split("\n", 1)[1])
+        self.assertEqual(packet["state"], "active")
+        self.assertEqual(packet["omit"], 1)  # superseded blocker
+        self.assertEqual(packet["trust"], canvas.BRIEF_TRUST)
         self.assertNotIn(str(self.base), context)
         self.assertLessEqual(len(context.encode("utf-8")), canvas.MAX_ADDITIONAL_CONTEXT_BYTES)
+
+    def test_brief_budget_retains_decision_relevant_rows_and_hides_bodies(self) -> None:
+        self.initialize("先保留最新證據" + "報表" * 285)
+        for i in range(16):
+            self.store.add_node(
+                self.canvas_id, kind="decision", status_value="done",
+                summary=f'archive-{i} ' + ('界"\\' * 190),
+                evidence_pointer="do-not-open.txt", evidence_sha256="1" * 64,
+            )
+        for kind, status, summary in (
+            ("plan", "doing", "重跑跨對話流程"), ("blocker", "active", "尚缺外部回覆"),
+            ("verification", "done", "離線測試通過"), ("assumption", "active", "重啟後可續接"),
+        ):
+            self.store.add_node(
+                self.canvas_id, kind=kind, status_value=status, summary=summary + "🧭" * 540,
+                evidence_pointer="hidden-proof.txt", evidence_sha256="9" * 64,
+            )
+        with (mock.patch.object(canvas.ReferenceStore, "read", side_effect=AssertionError),
+              mock.patch.object(canvas.SnapshotStore, "read_event", side_effect=AssertionError)):
+            for budget in (1024, 1099, 1536, 2048, 4096, 8192):
+                packet = self.store.brief(self.canvas_id, max_bytes=budget)
+                encoded = json.dumps(packet, ensure_ascii=False, separators=(",", ":")).encode()
+                self.assertLessEqual(len(encoded), budget)
+                self.assertNotIn(b"hidden-proof", encoded)
+                self.assertNotIn(b"do-not-open", encoded)
+                self.assertNotIn(b"mermaid", encoded)
+                self.assertNotIn(str(self.base), encoded.decode())
+                self.assertEqual(json.loads(encoded), packet)
+                self.assertEqual(packet["total"], len(packet["rows"]) + packet["omit"])
+                self.assertTrue({"goal", "next", "block", "check"} <= {r[3] for r in packet["rows"]})
+                if budget <= 2048:
+                    self.assertIn(1, packet["cut"])
+                    self.assertTrue(packet["rows"][0][-1].endswith("…"))
+                else:
+                    self.assertTrue(packet["rows"][0][-1].startswith("先保留最新證據"))
+                self.assertTrue(packet["cut"])
+        for budget in (None, True, 1023, 8193, 2048.0):
+            with self.assertRaises(canvas.CanvasError):
+                self.store.brief(self.canvas_id, max_bytes=budget)
+        for invalid in ("guess", "", True, "z" * 64, []):
+            with self.assertRaises(canvas.CanvasError):
+                self.store.brief(self.canvas_id, since=invalid)
+        hook = canvas.session_start_output(
+            {"session_id": self.session_id, "source": "compact"}, self.store
+        )["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("重跑跨對話流程", hook)
+        self.assertIn("離線測試通過", hook)
+        self.assertNotIn("hidden-proof", hook)
+        self.assertEqual(json.loads(hook.split("\n")[1]), self.store.brief(self.canvas_id, max_bytes=1024))
+
+    def test_short_objective_survives_a_busy_resume_without_truncation(self) -> None:
+        goal = "修復離線匯入，保留原始檔，確認中斷後能從最後一筆繼續。"
+        self.initialize(goal)
+        for kind in ("plan", "blocker", "verification", "decision", "question", "finding", "assumption"):
+            self.store.add_node(
+                self.canvas_id, kind=kind, status_value="active", summary=kind + "界" * 180
+            )
+        output = canvas.session_start_output({"session_id": self.session_id, "source": "resume"}, self.store)
+        text = output["hookSpecificOutput"]["additionalContext"].split("\n", 1)[1]
+        packet = json.loads(text)
+        self.assertLessEqual(len(text.encode("utf-8")), 1024)
+        self.assertEqual(packet["rows"][0][-1], goal)
+        self.assertNotIn(1, packet["cut"])
+        self.assertTrue({"goal", "next", "block", "check"} <= {r[3] for r in packet["rows"]})
+
+    def test_brief_dependency_changes_are_visible_without_unrelated_replay(self) -> None:
+        self.initialize("Isolate a delayed event")
+        block = self.store.add_node(
+            self.canvas_id, kind="blocker", status_value="active", summary="Waiting for trace"
+        )["node_id"]
+        middle = self.store.upsert_node(
+            self.canvas_id, kind="plan", status_value="done", summary="Inspect trace",
+            depends_on=[block],
+        )["node_id"]
+        dependent = self.store.upsert_node(
+            self.canvas_id, kind="action", status_value="planned", summary="Recheck callback",
+            depends_on=[middle],
+        )["node_id"]
+        self.store.add_node(
+            self.canvas_id, kind="plan", status_value="doing", summary="Other path"
+        )
+        first = self.store.brief(self.canvas_id)
+        self.assertEqual(first["rows"][1][-1], "Other path")
+        waiting = next(row for row in first["rows"] if row[-1] == "Recheck callback")
+        self.assertEqual(waiting[3:5], ["wait", [int(middle[1:])]])
+        same = self.store.brief(self.canvas_id, since=first["rev"])
+        self.assertEqual(same["mode"], "same")
+        self.assertNotIn("rows", same)
+        self.store.set_status(
+            self.canvas_id, node_id=block, status_value="done",
+            evidence_refs=[{"pointer": "trace.txt", "sha256": "3" * 64}],
+        )
+        delta = self.store.brief(self.canvas_id, since=first["rev"])
+        self.assertEqual(delta["mode"], "delta")
+        self.assertEqual({row[0] for row in delta["rows"]}, {int(block[1:]), int(middle[1:]), int(dependent[1:])})
+        self.assertEqual(delta["rows"][0][3:5], ["next", []])
+        self.assertNotIn("Other path", str(delta))
+        with self.assertRaisesRegex(canvas.CanvasError, "revision changed"):
+            self.store.read_node(self.canvas_id, waiting[0], expected_sha256=first["rev"])
+        one = self.store.read_node(self.canvas_id, waiting[0], expected_sha256=delta["rev"])
+        self.assertEqual(one["node"]["depends_on"], [middle])
+        self.assertNotIn("mermaid", one)
+        for bad in (True, "4", -1, 1000000, 999999):
+            with self.assertRaises(canvas.CanvasError):
+                self.store.read_node(self.canvas_id, bad)
+        cold = canvas.CanvasStore()
+        self.assertEqual(cold.brief(self.canvas_id, since=delta["rev"])["mode"], "same")
+        fresh = cold.brief(self.canvas_id, since=first["rev"])
+        self.assertEqual((fresh["mode"], fresh["reason"]), ("reset", "base_unavailable"))
+        self.assertEqual(fresh["rows"], self.store.brief(self.canvas_id)["rows"])
+
+    def test_compact_discovery_and_explicit_handoff_are_revision_bound(self) -> None:
+        successor = canvas.derive_canvas_id("handoff-destination")
+        self.assertEqual(self.store.list_canvases(compact=True)["rows"], [])
+        self.assertEqual(self.store.brief(self.canvas_id)["mode"], "absent")
+        self.assertFalse(self.root.exists())
+        self.initialize("One bounded recovery")
+        index = self.store.list_canvases(compact=True)
+        parent, old = index["rows"][0][:2]
+        self.assertNotIn(str(self.base), str(index))
+        self.assertEqual(old, self.store.brief(parent)["rev"])
+        self.store.add_node(parent, kind="plan", status_value="doing", summary="Keep predecessor")
+        with self.assertRaisesRegex(canvas.CanvasError, "revision changed"):
+            self.store.continue_from(successor, predecessor_canvas_id=parent, expected_sha256=old)
+        self.assertIsNone(self.store.read(successor))
+        revision = self.store.brief(parent)["rev"]
+        self.store.continue_from(successor, predecessor_canvas_id=parent, expected_sha256=revision)
+        unchanged = canvas.CanvasStore().brief(successor, since="parent")
+        self.assertEqual((unchanged["mode"], unchanged["rows"]), ("delta", []))
+        self.store.add_node(successor, kind="question", status_value="active", summary="Changed here")
+        changes = canvas.CanvasStore().brief(successor, since=revision)
+        self.assertEqual([r[-1] for r in changes["rows"]], ["Changed here"])
+        self.assertEqual(self.store.brief(parent)["rev"], revision)
+        self.store.add_node(parent, kind="plan", status_value="planned", summary="Later edit")
+        reset = self.store.brief(successor, since="parent")
+        self.assertEqual((reset["mode"], reset["reason"]), ("reset", "parent_changed"))
+        self.assertIn("Keep predecessor", str(reset))
+        self.assertNotIn("Later edit", str(reset))
+        self.assertEqual(self.store.brief(parent, since="parent")["reason"], "no_parent")
+        other = canvas.derive_canvas_id("unrelated")
+        self.store.initialize(other, goal="Unrelated task")
+        self.assertEqual(self.store.brief(other, since=revision)["reason"], "base_unavailable")
+
+    def test_finished_objectives_never_project_active_work(self) -> None:
+        self.initialize()
+        self.store.add_node(self.canvas_id, kind="plan", status_value="doing", summary="Previously open")
+        self.store.add_node(self.canvas_id, kind="blocker", status_value="active", summary="Old blocker")
+        for status, state in (("done", "completed"), ("superseded", "abandoned")):
+            self.store.set_status(
+                self.canvas_id, node_id="N000001", status_value=status,
+                evidence_refs=[{"pointer": f"{state}.md", "sha256": "7" * 64}],
+            )
+            packet = self.store.brief(self.canvas_id)
+            self.assertEqual(packet["state"], state)
+            self.assertFalse({"next", "block", "wait", "reflect"} & {r[3] for r in packet["rows"]})
+
+
+    def test_reflection_needs_an_explicit_signal_and_does_not_create_a_map(self) -> None:
+        inputs = {"cause": "trace-seam", "watermark": "run-4"}
+        for signal in ("progress", "failure"):
+            reply = self.store.reflect(**inputs, signal=signal)
+            self.assertEqual((reply["disposition"], reply["budget"]), ("CONTINUE", 0))
+        for signal in canvas.REFLECTION_PROBES:
+            reply = self.store.reflect(**inputs, signal=signal, attempts=int(signal == "failure"))
+            self.assertEqual((reply["disposition"], reply["budget"]), ("INVESTIGATE", 1))
+            self.assertEqual(reply["budget_unit"], "observation")
+            self.assertFalse(reply["recorded"])
+        for signal, subtype in (("unresolved", "replan"), ("missing_authority", "ask_human")):
+            reply = self.store.reflect(**inputs, signal=signal)
+            self.assertEqual((reply["disposition"], reply["subtype"]), ("ESCALATE", subtype))
+            self.assertEqual(reply["next_safe_action"], "present_to_owner")
+            self.assertEqual(reply["budget"], 0)
+        for args in (
+            {"signal": "guess"}, {"signal": "failure", "attempts": True},
+            {"signal": "failure", "attempts": -1}, {"signal": "progress", "attempts": 1},
+            {"signal": "doubt", "record": "store"}, {"signal": "failure", "cause": "   "},
+            {"signal": "doubt", "watermark": "two\nlines"},
+            {"signal": "doubt", "record": "X" * 321, "expected_sha256": "a" * 64},
+            {"signal": "doubt", "record": "inspect", "expected_sha256": "a" * 64},
+        ):
+            with self.assertRaises(canvas.CanvasError):
+                self.store.reflect(**{**inputs, "canvas_id": self.canvas_id, **args})
+        self.assertFalse(self.root.exists())
+
+    def test_reflection_proposals_survive_handoff_without_silent_budget_renewal(self) -> None:
+        self.initialize("Verify recovery with a new process")
+        inputs = dict(signal="real_use_failure", cause="stable-cause-X", watermark="observation-Y")
+        rev = self.store.brief(self.canvas_id)["rev"]
+        dry = self.store.reflect(**inputs, canvas_id=self.canvas_id)
+        self.assertEqual(dry["disposition"], "INVESTIGATE")
+        self.assertEqual(self.store.brief(self.canvas_id)["rev"], rev)
+        note = "Compare actual callback with fixture"
+        args = dict(**inputs, canvas_id=self.canvas_id, record=note, expected_sha256=rev)
+        saved = self.store.reflect(**args)
+        self.assertTrue(saved["recorded"])
+        repeated = self.store.reflect(**args)
+        self.assertEqual((repeated["mode"], repeated["budget"]), ("seen", 0))
+        self.assertFalse(repeated["recorded"])
+        payload = self.store.read(self.canvas_id)
+        self.assertEqual(len(payload["nodes"]), 2)
+        self.assertEqual(payload["nodes"][-1]["evidence_refs"], [])
+        self.assertEqual(payload["nodes"][-1]["kind"], "question")
+        self.assertNotIn(inputs["cause"], str(payload))
+        self.assertNotIn(inputs["watermark"], str(payload))
+        self.assertIn("[reflection-proposal]", payload["nodes"][-1]["summary"])
+        successor = canvas.derive_canvas_id("next-process")
+        self.store.continue_from(successor, predecessor_canvas_id=self.canvas_id)
+        cold = canvas.CanvasStore()
+        packet = cold.brief(successor)
+        row = next(r for r in packet["rows"] if r[3] == "reflect")
+        self.assertIn(note, row[-1])
+        self.assertNotIn("[reflection-proposal]", str(row))
+        self.assertEqual(cold.reflect(**inputs, canvas_id=successor)["mode"], "seen")
+        inputs["watermark"] = "a newer run"
+        pending = cold.reflect(**inputs, canvas_id=successor)
+        self.assertEqual((pending["mode"], pending["budget"]), ("pending", 0))
+        boundary = cold.reflect(**{**inputs, "signal": "missing_authority"}, canvas_id=successor)
+        self.assertEqual(boundary["disposition"], "ESCALATE")
+        cold.set_status(successor, node_id=saved["node_id"], status_value="done")
+        retired = cold.reflect(**inputs, canvas_id=successor)
+        self.assertEqual((retired["mode"], retired["budget"]), ("retired", 0))
+        self.assertNotIn("reflect", [r[3] for r in cold.brief(successor)["rows"]])
+        self.assertEqual(self.store.read(self.canvas_id), payload)
+
+    def test_reflection_write_rechecks_revision_under_lock(self) -> None:
+        self.initialize()
+        rev = self.store.brief(self.canvas_id)["rev"]
+        original = self.store.upsert_node
+
+        def concurrent_write(*args, **kwargs):
+            original(self.canvas_id, kind="decision", status_value="active", summary="New owner input")
+            return original(*args, **kwargs)
+
+        with mock.patch.object(self.store, "upsert_node", side_effect=concurrent_write):
+            with self.assertRaisesRegex(canvas.CanvasError, "revision changed"):
+                self.store.reflect(
+                    signal="contradiction", cause="cache", watermark="trace-2",
+                    record="Check one unmodified run", canvas_id=self.canvas_id, expected_sha256=rev,
+                )
+        payload = self.store.read(self.canvas_id)
+        self.assertEqual(len(payload["nodes"]), 2)
+        self.assertEqual(payload["nodes"][-1]["summary"], "New owner input")
+
+
+    def test_agent_stdio_and_cli_recover_one_proposal_across_processes(self) -> None:
+        def run(script, args=(), data=b""):
+            completed = subprocess.run(
+                [sys.executable, "-B", "-I", str(script), *args], input=data,
+                capture_output=True, env=os.environ.copy(), check=False, timeout=45,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0,
+            )
+            self.assertEqual(completed.returncode, 0, completed.stderr.decode("utf-8", "replace"))
+            return completed.stdout
+
+        def rpc(calls):
+            messages = [
+                {"jsonrpc": "2.0", "id": 0, "method": "initialize"},
+                {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            ]
+            for i, (name, args) in enumerate(calls, 1):
+                messages.append({
+                    "jsonrpc": "2.0", "id": i, "method": "tools/call",
+                    "params": {"name": name, "arguments": args},
+                })
+            data = b"".join(json.dumps(m).encode() + b"\n" for m in messages)
+            replies = [json.loads(line) for line in run(MCP_SCRIPT, data=data).splitlines()]
+            self.assertEqual([r["id"] for r in replies], list(range(len(calls) + 1)))
+            results = []
+            for reply in replies[1:]:
+                body = reply["result"]
+                self.assertEqual(json.loads(body["content"][0]["text"]), body["structuredContent"])
+                results.append(body["structuredContent"])
+            return results
+
+        self.initialize("追查重啟後遺失的回呼")
+        source = {"canvas_id": self.canvas_id}
+        discovery = json.loads(run(SCRIPT, ["list", "--compact", "--limit", "1"]))
+        first_id, revision = discovery["rows"][0][:2]
+        self.assertEqual(first_id, self.canvas_id)
+        current = json.loads(run(SCRIPT, ["brief", "--canvas-id", first_id, "--max-bytes", "1024"]))
+        self.assertEqual(current["rev"], revision)
+        successor = canvas.derive_canvas_id("new-process")
+        target = {"canvas_id": successor}
+        trigger = {"signal": "failure", "attempts": 1, "cause": "lost-event", "watermark": "run-A"}
+        note = "從實際事件核對回呼順序"
+        first, proposal, delta, node, conflict, bad, bad_note = rpc([
+            ("canvas_brief", {**source, "max_bytes": 1024}),
+            ("canvas_reflect", {**source, **trigger, "record": note, "expected_sha256": revision}),
+            ("canvas_brief", {**source, "since": revision}),
+            ("canvas_read", {**source, "node": 2}),
+            ("canvas_continue", {**target, "predecessor_canvas_id": first_id, "expected_sha256": revision}),
+            ("canvas_brief", {**source, "max_bytes": False}),
+            ("canvas_reflect", {**source, **trigger, "record": note, "expected_sha256": revision, "apply": True}),
+        ])
+        self.assertEqual(first, current)
+        self.assertTrue(proposal["recorded"])
+        self.assertEqual(delta["mode"], "delta")
+        self.assertEqual([r[0] for r in delta["rows"]], [2])
+        self.assertIn(note, node["node"]["summary"])
+        self.assertNotIn("canvas", node)
+        self.assertTrue(all(not result["ok"] for result in (conflict, bad, bad_note)))
+        self.assertIsNone(self.store.read(successor))
+        output = json.loads(run(SCRIPT, [
+            "continue", "--canvas-id", successor, "--predecessor-canvas-id", first_id,
+            "--expected-sha256", delta["rev"],
+        ]))
+        self.assertEqual(output["copied_node_count"], 2)
+        resumed, changes, reused = rpc([
+            ("canvas_brief", target),
+            ("canvas_brief", {**target, "since": "parent"}),
+            ("canvas_reflect", {**target, **trigger}),
+        ])
+        self.assertIn(note, str(resumed))
+        self.assertEqual((changes["mode"], changes["rows"]), ("delta", []))
+        self.assertEqual((reused["mode"], reused["budget"]), ("seen", 0))
+        one = json.loads(run(SCRIPT, [
+            "show", "--canvas-id", successor, "--node", "2", "--expected-sha256", resumed["rev"],
+        ]))
+        self.assertEqual(one["node"], node["node"])
+        again = json.loads(run(SCRIPT, [
+            "reflect", "--canvas-id", successor, "--signal", "failure", "--attempts", "1",
+            "--cause", "lost-event", "--watermark", "run-A",
+        ]))
+        self.assertEqual(again, reused)
+        restored = json.loads(run(SCRIPT, ["hook-session-start"], json.dumps({
+            "session_id": "new-process", "source": "resume",
+        }).encode()))
+        self.assertIn(note, restored["hookSpecificOutput"]["additionalContext"])
+
+    def test_brief_eviction_unavailable_parent_and_status_retirement(self) -> None:
+        self.initialize()
+        old = self.store.brief(self.canvas_id)
+        with mock.patch.object(canvas, "MAX_BRIEF_BASES", 2):
+            block = self.store.add_node(
+                self.canvas_id, kind="blocker", status_value="active", summary="Stale problem"
+            )["node_id"]
+            active = self.store.brief(self.canvas_id)
+            self.store.set_status(
+                self.canvas_id, node_id=block, status_value="superseded",
+                evidence_refs=[{"pointer": "outcome.txt", "sha256": "5" * 64}],
+            )
+            retirement = self.store.brief(self.canvas_id, since=active["rev"])
+            self.assertEqual(retirement["rows"][0][3], "retired")
+            cold = self.store.brief(self.canvas_id, since=old["rev"])
+            self.assertEqual(cold["reason"], "base_unavailable")
+            self.assertNotIn("Stale problem", str(cold))
+            self.assertEqual(len(self.store._brief_bases), 2)
+        successor = canvas.derive_canvas_id("drifted-parent")
+        self.store.continue_from(successor, predecessor_canvas_id=self.canvas_id)
+        (self.root / self.canvas_id / "canvas.json").write_bytes(b"invalid")
+        reset = self.store.brief(successor, since="parent")
+        self.assertEqual((reset["mode"], reset["reason"]), ("reset", "parent_unavailable"))
+        self.assertNotIn("Stale problem", str(reset))
+
+
+    def test_open_carry_preserves_dependency_closure_retired_receipts_and_high_water(self) -> None:
+        self.initialize("Resume without copying obsolete records")
+        proof = [{"pointer": "case.txt", "sha256": "8" * 64}]
+
+        def add(kind, status, summary, *deps):
+            return self.store.upsert_node(
+                self.canvas_id, kind=kind, status_value=status, summary=summary,
+                depends_on=list(deps), evidence_refs=proof if status == "done" else [],
+            )["node_id"]
+
+        root = add("finding", "done", "Original condition")
+        link = add("finding", "done", "Dependency proof", root)
+        old = add("finding", "done", "Earlier result")
+        newest = add("finding", "done", "Latest result")
+        active = add("action", "doing", "Next comparison", link)
+        trigger = dict(signal="contradiction", cause="parser-A", watermark="run-1")
+        recorded = self.store.reflect(
+            **trigger, canvas_id=self.canvas_id, record="Compare two outputs",
+            expected_sha256=self.store.brief(self.canvas_id)["rev"],
+        )
+        self.store.set_status(self.canvas_id, node_id=recorded["node_id"], status_value="done")
+        high = add("plan", "superseded", "Historical ID")
+        before = self.store.read(self.canvas_id)
+        successor = canvas.derive_canvas_id("open-slice")
+        rev = canvas.canvas_sha256(before)
+        options = dict(predecessor_canvas_id=self.canvas_id, carry="open")
+        with self.assertRaisesRegex(canvas.CanvasError, "expected_sha256"):
+            self.store.continue_from(successor, **options)
+        self.assertIsNone(self.store.read(successor))
+        result = self.store.continue_from(successor, expected_sha256=rev, **options)
+        self.assertEqual(result["omitted_node_count"], 1)
+        target = self.store.read(successor)
+        self.assertEqual(target["nodes"], [n for n in before["nodes"] if n["id"] != old])
+        self.assertEqual({n["id"] for n in target["nodes"]},
+                         {"N000001", root, link, newest, active, recorded["node_id"], high})
+        self.assertEqual(self.store.brief(successor, since="parent")["reason"], "node_removed")
+        self.assertEqual(self.store.reflect(**trigger, canvas_id=successor)["mode"], "retired")
+        fresh = self.store.add_node(successor, kind="plan", status_value="planned", summary="New step")
+        self.assertGreater(fresh["node_id"], high)
+        again = self.store.continue_from(successor, expected_sha256=rev, **options)
+        self.assertFalse(again["created"])
+        self.assertEqual(again["omitted_node_count"], 1)
+        with self.assertRaisesRegex(canvas.CanvasError, "different carry"):
+            self.store.continue_from(successor, predecessor_canvas_id=self.canvas_id)
+        self.assertEqual(self.store.read(self.canvas_id), before)
+
+
+    def project_start(self, session: str, *, root=None, source="startup") -> str:
+        return canvas.session_start_output(
+            {"session_id": session, "source": source, "cwd": str(root or self.base)}, self.store
+        )["hookSpecificOutput"]["additionalContext"]
+
+    def test_project_damage_is_local_to_reserved_sessions(self) -> None:
+        self.initialize("Private linked objective")
+        other = self.base / "unregistered"
+        other.mkdir()
+        standalone, new, manual, reserved = (
+            canvas.derive_canvas_id(sid) for sid in ("plain", "fresh", "manual", "reserved")
+        )
+        self.store.initialize(standalone, goal="Separate work", project_cwd=str(other))
+        self.store.projects.link(self.canvas_id, cwd=str(self.base), ref="sample")
+        self.project_start("reserved")
+        index = self.store.projects.path
+        valid = index.read_bytes()
+        index.write_bytes(b"{")
+        cold = canvas.CanvasStore()
+        rev = canvas.canvas_sha256(cold.read(standalone))
+        child = cold.upsert_node(standalone, kind="plan", status_value="doing",
+                                 summary="Prepare release", expected_sha256=rev)
+        with self.assertRaises(canvas.CanvasError):
+            cold.set_status(standalone, node_id=child["node_id"], status_value="planned",
+                            expected_sha256=rev)
+        cold.set_status(standalone, node_id=child["node_id"], status_value="planned",
+                        expected_sha256=canvas.canvas_sha256(cold.read(standalone)))
+        self.assertTrue(cold.reflect(
+            canvas_id=standalone, signal="failure", attempts=1, cause="timeout", watermark="v1",
+            record="Inspect the timeout", expected_sha256=canvas.canvas_sha256(cold.read(standalone))
+        )["recorded"])
+        self.assertTrue(cold.initialize(new, goal="New work", project_cwd=str(other))["created"])
+        self.assertTrue(cold.continue_from(manual, predecessor_canvas_id=standalone,
+                                          expected_sha256=canvas.canvas_sha256(cold.read(standalone)))["created"])
+        self.assertEqual(cold.read(manual)["predecessor_canvas_id"], standalone)
+        self.assertEqual(cold.brief(canvas.derive_canvas_id("empty"))["mode"], "absent")
+        for action in (lambda: cold.initialize(reserved, goal="Do not replace"),
+                       lambda: cold.continue_from(reserved, predecessor_canvas_id=standalone),
+                       lambda: cold.add_node(reserved, kind="plan", status_value="planned", summary="No")):
+            with self.assertRaises(canvas.CanvasError):
+                action()
+        self.assertIsNone(cold.read(reserved))
+        self.assertEqual(index.read_bytes(), b"{")
+        index.write_bytes(valid)
+        self.assertEqual(cold.brief(reserved)["mode"], "preview")
+        self.assertEqual(cold.projects.status(str(self.base))["links"][0]["head"], self.canvas_id)
+
+    def test_project_invalid_reservation_cannot_be_used_or_clobbered(self) -> None:
+        self.initialize("Do not copy")
+        options = dict(cwd=str(self.base), ref="sample")
+        self.store.projects.link(self.canvas_id, **options)
+        target = canvas.derive_canvas_id("corrupt-reservation")
+        self.project_start("corrupt-reservation")
+        hold = self.store.projects._hold_path(target)
+        original = hold.read_bytes()
+        hold.write_bytes(b"foreign")
+        for action in (lambda: self.store.brief(target),
+                       lambda: self.store.initialize(target, goal="Do not start"),
+                       lambda: self.store.projects.preview(target, str(self.base), refresh=True)):
+            with self.assertRaises(canvas.CanvasError):
+                action()
+        self.assertEqual(hold.read_bytes(), b"foreign")
+        self.assertIsNone(self.store.read(target))
+        hold.write_bytes(original)
+        self.assertEqual(self.store.brief(target)["mode"], "preview")
+        self.assertTrue(self.store.projects.unlink(**options)["removed"])
+        self.assertFalse(hold.exists())
+
+    def test_project_failed_first_preview_checks_persistence_before_retiring_hold(self) -> None:
+        self.initialize("Private work")
+        self.store.projects.link(self.canvas_id, cwd=str(self.base), ref="sample")
+        projects = self.store.projects
+        prior = projects.path.read_bytes()
+        with mock.patch.object(projects, "_save", side_effect=OSError("write rejected")):
+            for i in range(3):
+                self.assertIn("state=unavailable", self.project_start(f"failed-{i}"))
+        self.assertEqual(projects.path.read_bytes(), prior)
+        self.assertEqual(list(self.root.glob(".project-preview-*")), [])
+
+        # Inconclusive readback must not be treated as proof of absence.
+        read = projects._read_index
+        uncertain = canvas.derive_canvas_id("unknown")
+        with mock.patch.object(projects, "_save", side_effect=OSError("write outcome unknown")), \
+                mock.patch.object(projects, "_read_index", side_effect=[read(), OSError("read denied")]):
+            self.assertIn("state=unavailable", self.project_start("unknown"))
+        self.assertEqual(projects._hold(uncertain), "revoked")
+        self.assertEqual(self.store.brief(uncertain)["mode"], "absent")
+        self.assertFalse(projects._hold_path(uncertain).exists())
+
+        # A late error after atomic replacement has a different durable outcome.
+        save = projects._save
+
+        def late_error(state):
+            save(state)
+            raise OSError("synchronization interrupted after replacement")
+
+        target = canvas.derive_canvas_id("uncertain")
+        with mock.patch.object(projects, "_save", side_effect=late_error):
+            self.assertIn("state=unavailable", self.project_start("uncertain"))
+        self.assertEqual(projects._hold(target), "revoked")
+        cold = canvas.CanvasStore()
+        with self.assertRaises(canvas.CanvasError):
+            cold.add_node(target, kind="plan", status_value="planned", summary="Denied")
+        self.assertIsNone(cold.read(target))
+        self.assertTrue(cold.projects.skip(target))
+        self.assertFalse(projects._hold_path(target).exists())
+
+    def test_project_refresh_publishes_authority_only_after_acknowledged_index_save(self) -> None:
+        self.initialize("Original objective")
+        projects = self.store.projects
+        cwd = str(self.base)
+        projects.link(self.canvas_id, cwd=cwd, ref="first")
+        alternate = canvas.derive_canvas_id("other-objective")
+        self.store.initialize(alternate, goal="Other work", project_cwd=cwd)
+        (self.base / "README.md").write_text("<!-- context-canvas:second -->\n", encoding="utf-8")
+        projects.link(alternate, cwd=cwd, ref="second", marker="README.md")
+        original = projects._save
+        reserve = projects._reserve
+
+        for failure in ("before", "after", "grant-before", "grant-after"):
+            for selected in (False, True):
+                target = canvas.derive_canvas_id(f"{failure}-{selected}")
+                if selected:
+                    projects.preview(target, cwd, refresh=True, ref="first")
+
+                def fail_index(state):
+                    if failure == "before":
+                        raise OSError("write rejected")
+                    original(state)
+                    if failure == "after":
+                        raise OSError("index acknowledgement lost")
+
+                def fail_grant(cid, value):
+                    if value != "revoked" and failure == "grant-before":
+                        raise OSError("grant rejected")
+                    reserve(cid, value)
+                    if value != "revoked" and failure == "grant-after":
+                        raise OSError("grant acknowledgement lost")
+
+                with mock.patch.object(projects, "_save", side_effect=fail_index), \
+                        mock.patch.object(projects, "_reserve", side_effect=fail_grant):
+                    with self.assertRaises(OSError):
+                        projects.preview(target, cwd, refresh=True, ref="second")
+                cold = canvas.CanvasStore()
+                if selected and failure == "before":
+                    self.assertEqual(cold.show(target)["canvas"]["canvas_id"], self.canvas_id)
+                else:
+                    if failure == "before":
+                        self.assertEqual(cold.brief(target)["mode"], "absent")
+                    else:
+                        with self.assertRaises(canvas.CanvasError):
+                            cold.brief(target)
+                    with self.assertRaises(canvas.CanvasError):
+                        cold.add_node(target, kind="plan", summary="Rejected", status_value="doing")
+                self.assertIsNone(cold.read(target))
+                self.assertEqual(cold.projects.preview(target, cwd, refresh=True, ref="second")[0], "preview")
+                self.assertEqual(cold.show(target)["canvas"]["canvas_id"], alternate)
+                self.assertTrue(cold.projects.skip(target))
+        self.assertEqual({row["head"] for row in projects.status(cwd)["links"]},
+                         {self.canvas_id, alternate})
+
+    def test_project_new_grant_is_closed_when_failed_writer_releases_lock(self) -> None:
+        self.initialize("Cannot be exposed")
+        projects = self.store.projects
+        projects.link(self.canvas_id, cwd=str(self.base), ref="first")
+        lock, save = projects._locked, projects._save
+        target = canvas.derive_canvas_id("interrupted")
+        observed = []
+
+        @contextlib.contextmanager
+        def at_unlock(**options):
+            try:
+                with lock(**options) as state:
+                    yield state
+            except OSError:
+                # The actual OS lock has dropped but the failing hook has not
+                # returned. Other command processes can now race its cleanup.
+                for command in (("brief",), ("add", "--kind", "plan", "--status", "doing",
+                                             "--summary", "Cannot be adopted")):
+                    result = subprocess.run(
+                        [sys.executable, "-B", "-I", str(SCRIPT), *command, "--canvas-id", target],
+                        capture_output=True, timeout=60, env=os.environ.copy(),
+                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                    )
+                    self.assertNotIn(b"Cannot be exposed", result.stdout + result.stderr)
+                    observed.append(result.returncode != 0)
+                raise
+
+        def late(state):
+            save(state)
+            raise OSError("lost acknowledgment")
+
+        with mock.patch.object(projects, "_locked", side_effect=at_unlock), \
+                mock.patch.object(projects, "_save", side_effect=late):
+            self.assertIn("state=unavailable", self.project_start("interrupted"))
+        self.assertEqual(observed, [True, True])
+        self.assertIsNone(self.store.read(target))
+        self.assertEqual(projects.status(str(self.base))["links"][0]["head"], self.canvas_id)
+
+    def test_project_refresh_same_parent_and_eviction_are_safe_on_late_failure(self) -> None:
+        self.initialize("Shared objective")
+        projects = self.store.projects
+        cwd = str(self.base)
+        (self.base / "README.md").write_text("<!-- context-canvas:second -->\n", encoding="utf-8")
+        projects.link(self.canvas_id, cwd=cwd, ref="first")
+        projects.link(self.canvas_id, cwd=cwd, ref="second", marker="README.md")
+        save = projects._save
+        target = canvas.derive_canvas_id("same-parent")
+        projects.preview(target, cwd, refresh=True, ref="first")
+        rev = self.store.brief(target)["rev"]
+
+        def late(state):
+            save(state)
+            raise OSError("write acknowledgment lost")
+
+        with mock.patch.object(projects, "_save", side_effect=late):
+            with self.assertRaises(OSError):
+                projects.preview(target, cwd, refresh=True, ref="second")
+        cold = canvas.CanvasStore()
+        with self.assertRaises(canvas.CanvasError):
+            cold.upsert_node(target, kind="plan", summary="Wrong route",
+                             status_value="doing", expected_sha256=rev)
+        self.assertIsNone(cold.read(target))
+        self.assertTrue(projects.skip(target))
+        self.assertTrue(projects.unlink(cwd=cwd, ref="second")["removed"])
+        with mock.patch.object(canvas, "MAX_PROJECT_PREVIEWS", 2):
+            self.project_start("first")
+            self.project_start("second")
+            with mock.patch.object(projects, "_save", side_effect=late):
+                self.assertIn("state=unavailable", self.project_start("third"))
+                self.assertFalse(projects._hold_path(canvas.derive_canvas_id("first")).exists())
+                self.assertEqual(self.store.brief(canvas.derive_canvas_id("first"))["mode"], "absent")
+                self.assertEqual(self.store.brief(canvas.derive_canvas_id("second"))["mode"], "preview")
+                for sid in ("fourth", "fifth"):
+                    self.assertIn("state=unavailable", self.project_start(sid))
+            self.assertEqual(len(json.loads(projects.path.read_text(encoding="utf-8"))["pending"]), 2)
+            self.assertEqual(len(list(self.root.glob(".project-preview-*"))), 2)
+            self.assertEqual(projects._hold(canvas.derive_canvas_id("fifth")), "revoked")
+
+    def test_project_refresh_changed_root_revokes_before_index_write(self) -> None:
+        self.initialize("Stay in scope")
+        self.store.projects.link(self.canvas_id, cwd=str(self.base), ref="one")
+        other = self.base / "other"
+        other.mkdir()
+        for error in ("read", "write"):
+            self.project_start(error)
+            target = canvas.derive_canvas_id(error)
+            method = "_read_index" if error == "read" else "_save"
+            with mock.patch.object(self.store.projects, method, side_effect=OSError("index denied")):
+                with self.assertRaises(OSError):
+                    self.store.projects.preview(target, str(other), refresh=True, ref="one")
+            cold = canvas.CanvasStore()
+            with self.assertRaises(canvas.CanvasError):
+                cold.brief(target)
+            with self.assertRaises(canvas.CanvasError):
+                cold.add_node(target, kind="plan", status_value="doing", summary="Old root")
+            self.assertIsNone(cold.read(target))
+
+    def test_project_eviction_does_not_renew_selection_on_resume(self) -> None:
+        self.initialize("Private linked objective")
+        self.store.projects.link(self.canvas_id, cwd=str(self.base), ref="sample")
+        other = self.base / "other"
+        other.mkdir()
+        with mock.patch.object(canvas, "MAX_PROJECT_PREVIEWS", 2):
+            for reason in ("skip", "clear", "moved", "stale"):
+                target = canvas.derive_canvas_id(reason)
+                self.assertIn("Private linked objective", self.project_start(reason))
+                if reason == "skip":
+                    self.assertTrue(self.store.projects.skip(target))
+                elif reason == "clear":
+                    self.project_start(reason, source="clear")
+                elif reason == "moved":
+                    self.project_start(reason, root=other, source="resume")
+                else:
+                    self.store.add_node(self.canvas_id, kind="plan", status_value="planned", summary="Changed")
+            self.project_start("filler")
+            self.assertIn("Private linked objective", self.project_start("active"))
+            for sid in ("skip", "clear", "moved", "stale", "never-started"):
+                target = canvas.derive_canvas_id(sid)
+                for source in ("resume", "compact"):
+                    self.assertNotIn("Private linked objective", self.project_start(sid, source=source))
+                self.assertEqual(self.store.brief(target)["mode"], "absent")
+                with self.assertRaises(canvas.CanvasError):
+                    self.store.add_node(target, kind="plan", status_value="planned", summary="Denied")
+                self.assertIsNone(self.store.read(target))
+            self.assertIn("Private linked objective", self.project_start("active", source="resume"))
+            target = canvas.derive_canvas_id("stale")
+            self.assertEqual(self.store.projects.preview(target, str(self.base), refresh=True)[0], "preview")
+            self.assertIn("Changed", self.project_start("stale", source="compact"))
+            self.assertLessEqual(len(list(self.root.glob(".project-preview-*"))), 2)
+
+    def test_project_revocation_survives_unavailable_index(self) -> None:
+        self.initialize("Private linked objective")
+        self.store.projects.link(self.canvas_id, cwd=str(self.base), ref="sample")
+        index = self.store.projects.path
+        other = self.base / "other"
+        other.mkdir()
+        for sid in ("clear", "moved", "resumed-elsewhere", "skipped"):
+            target = canvas.derive_canvas_id(sid)
+            self.assertIn("Private linked objective", self.project_start(sid))
+            valid = index.read_bytes()
+            index.write_bytes(b"{")
+            if sid == "clear":
+                self.project_start(sid, source="clear")
+            elif sid == "moved":
+                canvas.user_prompt_submit_output({
+                    "session_id": sid, "turn_id": "t", "cwd": str(other), "prompt": "ignored"
+                }, self.store)
+            elif sid == "resumed-elsewhere":
+                self.project_start(sid, root=other, source="resume")
+            else:
+                with self.assertRaises(canvas.CanvasError):
+                    self.store.projects.skip(target)
+            self.assertEqual(index.read_bytes(), b"{")
+            index.write_bytes(valid)
+            cold = canvas.CanvasStore()
+            try:
+                self.assertEqual(cold.brief(target)["mode"], "absent")
+            except canvas.CanvasError:
+                pass  # An unavailable selection may also fail closed.
+            with self.assertRaises(canvas.CanvasError):
+                cold.add_node(target, kind="plan", status_value="planned", summary="Denied")
+            self.assertIsNone(cold.read(target))
+            self.assertNotIn("Private linked objective", self.project_start(sid, source="compact"))
+            self.assertEqual(cold.projects.status(str(self.base))["links"][0]["head"], self.canvas_id)
+            self.assertEqual(cold.projects.preview(target, str(self.base), refresh=True)[0], "preview")
+            self.assertEqual(cold.brief(target)["mode"], "preview")
+
+    def test_project_preview_first_edit_and_next_session(self) -> None:
+        self.initialize("Reconcile a delayed callback")
+        options = dict(cwd=str(self.base), ref="callback")
+        self.store.add_node(self.canvas_id, kind="plan", status_value="doing", summary="Check ordering")
+        original = self.store.read(self.canvas_id)
+        self.assertNotIn("Check ordering", self.project_start("next"))
+        self.assertTrue(self.store.projects.link(self.canvas_id, **options)["created"])
+        self.assertFalse(self.store.projects.link(self.canvas_id, **options)["created"])
+        marker = self.base / ".context-canvas"
+        self.assertEqual(marker.read_text(encoding="utf-8"), "<!-- context-canvas:callback -->\n")
+        target = canvas.derive_canvas_id("next")
+        context = self.project_start("next")
+        self.assertIn(target, context)
+        self.assertNotIn(self.canvas_id, context)
+        self.assertIn("Check ordering", context)
+        self.assertLessEqual(len(context.encode()), canvas.MAX_ADDITIONAL_CONTEXT_BYTES)
+        self.assertEqual(json.loads(context.split("\n")[1])["mode"], "preview")
+        index = self.store.projects.path.read_bytes()
+        self.assertNotIn(b"Check ordering", index)
+        self.assertEqual(self.project_start("next", source="resume"), context)
+        turn = canvas.user_prompt_submit_output(
+            {"session_id": "next", "turn_id": "turn", "prompt": "ignored"}, self.store
+        )["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("state=preview", turn)
+        self.assertNotIn("Check ordering", turn)
+        cold = canvas.CanvasStore()
+        self.assertEqual(cold.brief(target)["mode"], "preview")
+        self.assertEqual(cold.read_node(target, 2)["mode"], "preview")
+        self.assertEqual(cold.show(target)["canvas"]["canvas_id"], self.canvas_id)
+        self.assertEqual(cold.search("ordering", canvas_id=target)["hits"][0]["mode"], "preview")
+        self.assertEqual(cold.projects.path.read_bytes(), index)
+        self.assertIsNone(cold.read(target))
+        self.assertFalse((self.root / target).exists())
+        with self.assertRaises(canvas.CanvasError):
+            cold.set_status(target, node_id="N999999", status_value="planned")
+        self.assertFalse((self.root / target).exists())
+        with self.assertRaises(canvas.CanvasError):
+            cold.initialize(target, goal="Different task")
+        cold.set_status(target, node_id="N000002", status_value="planned")
+        child = cold.read(target)
+        self.assertEqual(child["predecessor_canvas_sha256"], canvas.canvas_sha256(original))
+        self.assertEqual(child["project_cwd"], str(self.base))
+        self.assertEqual(self.store.read(self.canvas_id), original)
+        self.assertEqual(cold.projects.status(str(self.base))["links"][0]["head"], target)
+        self.assertEqual(child["nodes"][1]["status"], "planned")
+        cold.add_node(target, kind="plan", status_value="doing", summary="New observation")
+        self.assertIn("New observation", self.project_start("third"))
+        self.assertNotIn("New observation", self.project_start("third", source="clear"))
+        self.assertNotIn("New observation", self.project_start("third", source="resume"))
+        self.assertTrue(cold.projects.unlink(**options)["removed"])
+        self.assertTrue(marker.exists())
+        self.assertNotIn("New observation", self.project_start("fourth"))
+
+    def test_project_readme_opt_in_and_ambiguity_are_local(self) -> None:
+        self.initialize("First objective")
+        other = canvas.derive_canvas_id("second-stream")
+        self.store.initialize(other, goal="Second objective", project_cwd=str(self.base))
+        readme = self.base / "README.md"
+        content = "Never inject this paragraph\n<!-- context-canvas:first -->\n"
+        readme.write_text(content, encoding="utf-8")
+        self.assertNotIn("First objective", self.project_start("unbound"))
+        self.store.projects.link(self.canvas_id, cwd=str(self.base), ref="first", marker="README.md")
+        self.assertEqual(readme.read_text(encoding="utf-8"), content)
+        self.assertNotIn("Never inject", self.project_start("one"))
+        clone = self.base / "other"
+        clone.mkdir()
+        (clone / "README.md").write_text(content, encoding="utf-8")
+        self.assertNotIn("First objective", self.project_start("clone", root=clone))
+        with self.assertRaises(canvas.CanvasError):
+            self.store.projects.link(self.canvas_id, cwd=str(clone), ref="first", marker="README.md")
+        for invalid in ("../README.md", "test.txt", "test:alternate.md", ".git"):
+            with self.assertRaises(canvas.CanvasError):
+                self.store.projects.link(other, cwd=str(self.base), ref="unsafe", marker=invalid)
+        self.store.projects.link(other, cwd=str(self.base), ref="second")
+        ambiguous = self.project_start("two")
+        self.assertIn("project=ambiguous", ambiguous)
+        self.assertNotIn("objective", ambiguous)
+        current = canvas.derive_canvas_id("two")
+        self.assertFalse(self.store.projects.pending(current))
+        status, view = self.store.projects.preview(current, str(self.base), refresh=True, ref="second")
+        self.assertEqual((status, view["canvas_id"]), ("preview", other))
+        self.assertIn("Second objective", self.project_start("two", source="compact"))
+        self.store.add_node(current, kind="plan", status_value="doing", summary="Selected work")
+        self.assertEqual(self.store.read(current)["predecessor_canvas_id"], other)
+        self.assertEqual(readme.read_text(encoding="utf-8"), content)
+        with self.assertRaisesRegex(canvas.CanvasError, "selection changed"):
+            self.store.brief(canvas.derive_canvas_id("one"))
+
+    def test_project_stale_revision_needs_an_explicit_new_preview(self) -> None:
+        self.initialize("A branch")
+        self.store.projects.link(self.canvas_id, cwd=str(self.base), ref="work")
+        winner, contender = (canvas.derive_canvas_id(sid) for sid in ("winner", "contender"))
+        for name in ("winner", "contender"):
+            self.assertIn("A branch", self.project_start(name))
+        self.store.add_node(self.canvas_id, kind="question", status_value="active", summary="Changed")
+        with self.assertRaisesRegex(canvas.CanvasError, "revision changed"):
+            self.store.add_node(winner, kind="plan", status_value="planned", summary="Stale write")
+        self.assertIsNone(self.store.read(winner))
+        self.assertIn("project=stale", self.project_start("winner", source="compact"))
+        self.store.projects.preview(winner, str(self.base), refresh=True)
+        self.store.add_node(winner, kind="plan", status_value="planned", summary="Legitimate edit")
+        with self.assertRaisesRegex(canvas.CanvasError, "head or selection changed"):
+            self.store.add_node(contender, kind="plan", status_value="planned", summary="Stale write")
+        self.assertIsNone(self.store.read(contender))
+        self.store.projects.preview(contender, str(self.base), refresh=True)
+        self.assertIn("Legitimate edit", str(self.store.brief(contender)))
+        self.assertTrue(self.store.projects.skip(contender))
+        self.assertEqual(self.store.brief(contender)["mode"], "absent")
+        self.store.initialize(contender, goal="Detached")
+        self.assertEqual(self.store.projects.status(str(self.base))["links"][0]["head"], winner)
+
+    def test_project_missing_marker_closed_map_and_substitution_do_not_inject(self) -> None:
+        self.initialize("Private context")
+        self.store.projects.link(self.canvas_id, cwd=str(self.base), ref="sample")
+        target = canvas.derive_canvas_id("marked")
+        self.project_start("marked")
+        marker = self.base / ".context-canvas"
+        data = marker.read_bytes()
+        marker.write_bytes(data + data)
+        self.assertNotIn("Private context", self.project_start("duplicate"))
+        with self.assertRaises(canvas.CanvasError):
+            self.store.add_node(target, kind="plan", status_value="doing", summary="Should fail")
+        self.assertIsNone(self.store.read(target))
+        marker.write_bytes(b"\\xff" * canvas.MAX_MARKER_BYTES)
+        self.assertNotIn("Private context", self.project_start("oversize"))
+        marker.write_bytes(data)
+        os.link(marker, self.base / "alias")
+        self.assertNotIn("Private context", self.project_start("aliased"))
+        (self.base / "alias").unlink()
+        marker.rename(self.base / "moved")
+        self.assertNotIn("Private context", self.project_start("missing"))
+        (self.base / "moved").rename(marker)
+        self.store.set_status(
+            self.canvas_id, node_id="N000001", status_value="done",
+            evidence_refs=[{"pointer": "done", "sha256": "3" * 64}],
+        )
+        self.assertNotIn("Private context", self.project_start("closed"))
+        self.assertFalse(self.store.projects.status(str(self.base))["automatic"])
+
+
+    def test_project_recovery_preserves_exact_first_edit_across_interruption(self) -> None:
+        self.initialize("Recover a project head")
+        self.store.projects.link(self.canvas_id, cwd=str(self.base), ref="sample")
+        target = canvas.derive_canvas_id("recover")
+        self.project_start("recover")
+        original = self.store.projects._save
+
+        def interrupt_head_write(state):
+            if state["commit"] is None:
+                raise OSError("simulated interruption after map commit")
+            original(state)
+
+        with mock.patch.object(self.store.projects, "_save", side_effect=interrupt_head_write):
+            with self.assertRaisesRegex(canvas.CanvasError, "do not repeat"):
+                self.store.add_node(target, kind="plan", status_value="doing", summary="Exactly once")
+        cold = canvas.CanvasStore()
+        index = cold.projects.path
+        journal = index.read_bytes()
+        index.write_bytes(b"{")
+        saved = cold.read(target)
+        with self.assertRaises(canvas.CanvasError):
+            cold.add_node(target, kind="plan", status_value="doing", summary="Bypass recovery")
+        self.assertEqual(cold.read(target), saved)
+        independent = canvas.derive_canvas_id("new-independent")
+        self.assertTrue(cold.initialize(independent, goal="Unaffected")["created"])
+        self.assertEqual(index.read_bytes(), b"{")
+        index.write_bytes(journal)
+        self.assertEqual(cold.projects.status(str(self.base))["links"][0]["head"], target)
+        self.assertEqual(len(cold.read(target)["nodes"]), 2)
+        self.assertFalse(cold.projects.pending(target))
+        self.assertIn("Exactly once", self.project_start("after"))
+        after = canvas.derive_canvas_id("after")
+        with mock.patch.object(canvas, "_atomic_write_json", side_effect=OSError("map unavailable")):
+            with self.assertRaises(OSError):
+                self.store.add_node(after, kind="plan", status_value="doing", summary="Not committed")
+        self.assertIsNone(cold.read(after))
+        self.assertEqual(cold.projects.status(str(self.base))["links"][0]["head"], target)
+        self.assertEqual(cold.brief(after)["mode"], "preview")
+        self.assertNotIn("Not committed", str(cold.brief(after)))
+
+    def test_project_first_reflection_and_bounded_receipts(self) -> None:
+        self.initialize("Follow unresolved questions")
+        self.store.projects.link(self.canvas_id, cwd=str(self.base), ref="follow", carry="open")
+        with mock.patch.object(canvas, "MAX_PROJECT_PREVIEWS", 2):
+            for sid in ("ticket-1", "ticket-2", "ticket-3"):
+                self.project_start(sid)
+        self.assertFalse(self.store.projects.pending(canvas.derive_canvas_id("ticket-1")))
+        target = canvas.derive_canvas_id("ticket-3")
+        view = self.store.brief(target)
+        args = dict(signal="failure", attempts=1, cause="same-cause", watermark="v2", canvas_id=target)
+        self.assertFalse(self.store.reflect(**args)["recorded"])
+        self.assertIsNone(self.store.read(target))
+        saved = self.store.reflect(**args, record="Inspect one trace", expected_sha256=view["rev"])
+        self.assertTrue(saved["recorded"])
+        self.assertEqual(self.store.read(target)["predecessor_canvas_id"], self.canvas_id)
+        self.assertIn("Inspect one trace", self.project_start("ticket-4"))
+        next_args = {**args, "canvas_id": canvas.derive_canvas_id("ticket-4")}
+        self.assertEqual(self.store.reflect(**next_args)["mode"], "seen")
+        self.assertIsNone(self.store.read(next_args["canvas_id"]))
+
+    def test_project_concurrent_processes_do_not_fork_the_head(self) -> None:
+        self.initialize("Serialize competing successors")
+        self.store.projects.link(self.canvas_id, cwd=str(self.base), ref="race")
+        names = ("first-worker", "second-worker")
+        for name in names:
+            self.project_start(name)
+        contenders = [canvas.derive_canvas_id(name) for name in names]
+        processes = [
+            subprocess.Popen(
+                [sys.executable, "-B", "-I", str(SCRIPT), "add", "--canvas-id", cid,
+                 "--kind", "plan", "--status", "doing", "--summary", name],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=os.environ.copy(),
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0,
+            )
+            for cid, name in zip(contenders, names)
+        ]
+        outputs = [proc.communicate(timeout=60) for proc in processes]
+        self.assertEqual(sorted(proc.returncode for proc in processes), [0, 2], outputs)
+        winner = next(i for i, proc in enumerate(processes) if proc.returncode == 0)
+        self.assertIn(b"head or selection changed", outputs[1 - winner][1])
+        self.assertEqual(self.store.projects.status(str(self.base))["links"][0]["head"], contenders[winner])
+        self.assertIsNone(self.store.read(contenders[1 - winner]))
+        self.assertEqual(self.store.read(contenders[winner])["nodes"][-1]["summary"], names[winner])
+        self.assertEqual(len(self.store.read(self.canvas_id)["nodes"]), 1)
+
+
+    def test_project_cli_hook_and_mcp_across_processes_and_roots(self) -> None:
+        def run(*args, stdin="", script=SCRIPT):
+            process = subprocess.run(
+                [sys.executable, "-B", "-I", str(script), *args], input=stdin.encode(),
+                capture_output=True, timeout=60, env=os.environ.copy(),
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+            self.assertEqual(process.returncode, 0, process.stderr)
+            return process.stdout.decode("utf-8")
+
+        def startup(session, directory):
+            request = {"session_id": session, "source": "startup", "cwd": str(directory)}
+            result = json.loads(run("hook-session-start", stdin=json.dumps(request)))
+            context = result["hookSpecificOutput"]["additionalContext"]
+            self.assertNotIn("PRIVATE_MARKER_BODY", context)
+            return context
+
+        def mcp(tool, *, rejected=False, **arguments):
+            requests = [
+                {"id": 1, "method": "initialize", "params": {
+                    "protocolVersion": "2025-06-18", "capabilities": {},
+                    "clientInfo": {"name": "test", "version": "1"}}},
+                {"method": "notifications/initialized"},
+                {"id": 2, "method": "tools/call", "params": {"name": tool, "arguments": arguments}},
+            ]
+            response = run(script=MCP_SCRIPT, stdin="".join(
+                json.dumps({"jsonrpc": "2.0", **item}) + "\n" for item in requests
+            ))
+            result = json.loads(response.splitlines()[-1])["result"]
+            if rejected:
+                self.assertTrue(result["isError"], result)
+                return None
+            self.assertFalse(result["isError"], result)
+            return result["structuredContent"]
+
+        first, second = self.base / "first", self.base / "second"
+        first.mkdir()
+        second.mkdir()
+        marker = second / "README.md"
+        public_text = "PRIVATE_MARKER_BODY\n<!-- context-canvas:queue -->\n"
+        marker.write_text(public_text, encoding="utf-8")
+        run("init", "--canvas-id", self.canvas_id, "--goal", "Investigate queue ordering")
+        seed = self.store.read(self.canvas_id)
+        self.assertFalse(seed["project_cwd"])
+        rev = canvas.canvas_sha256(seed)
+        self.assertNotIn("queue ordering", startup("no-opt-in", second))
+        for directory, extra in ((first, []), (second, ["--marker", "README.md"])):
+            run("project-link", "--cwd", str(directory), "--ref", "queue", "--carry", "open",
+                "--canvas-id", self.canvas_id, "--expected-sha256", rev, *extra)
+        context = startup("next-session", first)
+        target = canvas.derive_canvas_id("next-session")
+        self.assertIn(target, context)
+        self.assertEqual(json.loads(context.split("\n")[1])["rev"], rev)
+        self.assertEqual(mcp("canvas_brief", canvas_id=target)["mode"], "preview")
+        self.assertFalse((self.root / target).exists())
+        result = mcp("canvas_upsert_node", canvas_id=target, kind="plan", status="doing",
+                     summary="First project only", expected_sha256=rev)
+        self.assertTrue(result["created"])
+        self.assertEqual(self.store.read(target)["predecessor_canvas_sha256"], rev)
+        self.assertIn("First project only", startup("third-session", first))
+        other = startup("other-session", second)
+        self.assertIn("queue ordering", other)
+        self.assertNotIn("First project only", other)
+        self.assertEqual(marker.read_text(encoding="utf-8"), public_text)
+        self.assertEqual(self.store.read(self.canvas_id), seed)
+        third = canvas.derive_canvas_id("third-session")
+        preview = mcp("canvas_brief", canvas_id=third)
+        self.assertEqual(preview["mode"], "preview")
+        before = self.store.read(target)
+        self.assertTrue(json.loads(run("project-unlink", "--cwd", str(first),
+                                       "--ref", "queue"))["removed"])
+        self.assertNotIn("queue ordering", startup("no-longer-linked", first))
+        self.assertEqual(mcp("canvas_brief", canvas_id=third)["mode"], "absent")
+        mcp("canvas_upsert_node", canvas_id=third, kind="plan", status="doing",
+            summary="Revoked", expected_sha256=preview["rev"], rejected=True)
+        self.assertIsNone(self.store.read(third))
+        self.assertEqual(self.store.read(self.canvas_id), seed)
+        self.assertEqual(self.store.read(target), before)
+        self.assertEqual(mcp("canvas_brief", canvas_id=canvas.derive_canvas_id("other-session"))["rev"], rev)
+
+    def test_project_scope_change_and_corrupt_index_cannot_leak_a_preview(self) -> None:
+        self.initialize("Material for this exact directory")
+        self.store.projects.link(self.canvas_id, cwd=str(self.base), ref="scope")
+        other = self.base / "nested"
+        other.mkdir()
+        for session, cwd in (("moved", str(other)), ("invalid", "relative")):
+            self.assertIn("Material for", self.project_start(session))
+            target = canvas.derive_canvas_id(session)
+            context = canvas.user_prompt_submit_output({
+                "session_id": session, "turn_id": "t", "cwd": cwd, "prompt": "ignored"
+            }, self.store)["hookSpecificOutput"]["additionalContext"]
+            self.assertNotIn("Material for", context)
+            self.assertNotIn("state=preview", context)
+            self.assertFalse(self.store.projects.pending(target))
+            self.assertFalse(self.store.show(target)["ok"])
+            with self.assertRaises(canvas.CanvasError):
+                self.store.set_status(target, node_id="N000001", status_value="active")
+            self.assertIsNone(self.store.read(target))
+        self.store.projects.path.write_text("[" * 2000 + "]" * 2000, encoding="utf-8")
+        self.assertNotIn("Material for", self.project_start("corrupt-index"))
+        self.assertEqual(self.store.show(self.canvas_id)["canvas"]["nodes"][0]["summary"],
+                         "Material for this exact directory")
+
+    def test_project_open_keeps_the_first_edits_targets_and_checks_revision(self) -> None:
+        self.initialize("Restore only the relevant branch")
+        for name in ("needed", "unrelated", "latest"):
+            self.store.add_node(self.canvas_id, kind="plan", status_value="done", summary=name)
+        original = self.store.read(self.canvas_id)
+        rev = canvas.canvas_sha256(original)
+        self.store.projects.link(self.canvas_id, cwd=str(self.base), ref="target", carry="open")
+        target = canvas.derive_canvas_id("select")
+        self.project_start("select")
+        with self.assertRaisesRegex(canvas.CanvasError, "revision changed"):
+            self.store.set_status(target, node_id="N000002", status_value="doing",
+                                  expected_sha256="0" * 64)
+        self.assertIsNone(self.store.read(target))
+        self.store.set_status(target, node_id="N000002", status_value="doing", expected_sha256=rev)
+        successor = self.store.read(target)
+        self.assertEqual([n["id"] for n in successor["nodes"]], ["N000001", "N000002", "N000004"])
+        self.assertEqual(successor["nodes"][1]["status"], "doing")
+        with self.assertRaisesRegex(canvas.CanvasError, "revision changed"):
+            self.store.upsert_node(target, kind="plan", status_value="doing", summary="Late writer",
+                                   expected_sha256=rev)
+        self.assertEqual(self.store.read(target), successor)
+        self.assertEqual(self.store.read(self.canvas_id), original)
 
     def test_resume_hook_does_not_mutate_checkpoint_tree(self) -> None:
         self.initialize()
@@ -164,6 +1252,35 @@ class ContextCanvasTests(unittest.TestCase):
         self.assertIn("state=absent", resume["hookSpecificOutput"]["additionalContext"])
         self.assertIn("does not block", resume["hookSpecificOutput"]["additionalContext"])
         self.assertFalse(self.root.exists())
+
+    def test_proactive_guidance_is_conditional_and_does_not_mutate_or_interpret_prompts(self) -> None:
+        def instruction(source):
+            return canvas.session_start_output(
+                {"session_id": self.session_id, "source": source}, self.store
+            )["hookSpecificOutput"]["additionalContext"]
+
+        def turn(prompt):
+            return canvas.user_prompt_submit_output(
+                {"session_id": self.session_id, "turn_id": "t", "prompt": prompt}, self.store
+            )["hookSpecificOutput"]["additionalContext"]
+
+        for source in ("startup", "compact", "resume"):
+            self.assertIn("canvas_start proactively without asking", instruction(source))
+            self.assertIn("Skip routine work", instruction(source))
+        self.assertNotIn("canvas_start", instruction("clear"))
+        hint = turn("A quick question")
+        self.assertIn("canvas_start without asking if", hint)
+        self.assertEqual(hint, turn("Implement and verify several dependent changes"))
+        self.assertLess(len(hint.encode()), 256)
+        self.assertFalse(self.root.exists())
+        self.initialize("Check handoff and pending verification")
+        self.assertNotIn("canvas_start", turn("Continue"))
+        self.assertNotIn("canvas_start", instruction("resume"))
+        self.store.projects.link(self.canvas_id, cwd=str(self.base), ref="agent")
+        preview = self.project_start("agent-preview")
+        self.assertIn("without canvas_start", preview)
+        self.assertNotIn("canvas_start proactively", preview)
+        self.assertIsNone(self.store.read(canvas.derive_canvas_id("agent-preview")))
 
     def test_user_prompt_hook_recovers_identity_without_session_start(self) -> None:
         output = canvas.user_prompt_submit_output(
@@ -2468,7 +3585,9 @@ class ContextCanvasTests(unittest.TestCase):
                 }
             )
             self.assertEqual(initialized["result"]["serverInfo"]["name"], "context-canvas-codex")
-            self.assertEqual(initialized["result"]["serverInfo"]["version"], "0.6.0")
+            self.assertEqual(initialized["result"]["serverInfo"]["version"], "0.8.0")
+            self.assertIn("canvas_start without waiting for a request",
+                          initialized["result"]["instructions"])
             process.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n")
             process.stdin.flush()
 
@@ -2491,6 +3610,8 @@ class ContextCanvasTests(unittest.TestCase):
             self.assertTrue(
                 {
                     "canvas_start",
+                    "canvas_brief",
+                    "canvas_reflect",
                     "canvas_continue",
                     "canvas_list",
                     "canvas_upsert_node",
@@ -3753,6 +4874,53 @@ class ContextCanvasSnapshotTests(unittest.TestCase):
                     / f"{event['event_id']}.json"
                 ).exists()
             )
+
+    def test_project_interrupted_snapshot_pins_recover_only_their_own_references(self) -> None:
+        first, second = [
+            self.snapshots.capture_post_tool_use(
+                self.hook_payload(tool_use_id="call-" + name, response={"text": name})
+            ) for name in ("new", "shared")
+        ]
+        self.snapshots.pin(second["sha256"], reason="Keep for another report")
+        store = canvas.CanvasStore(root=self.root)
+        store.initialize(self.canvas_id, goal="Keep the selected evidence")
+        store.projects.link(self.canvas_id, cwd=str(self.base), ref="sample")
+        target = canvas.derive_canvas_id("snapshot-handoff")
+        store.projects.preview(target, str(self.base), startup=True)
+        refs = [{"pointer": obj["snapshot_uri"], "sha256": obj["sha256"]} for obj in (first, second)]
+        write = canvas._atomic_write_json
+
+        def interrupt(path, value, **options):
+            if path.name == "canvas.json":
+                raise OSError("interrupted before publishing the successor")
+            return write(path, value, **options)
+
+        def owners(obj):
+            return self.snapshots.read_event(self.canvas_id, obj["event_id"])["manifest"]["pin_references"]
+
+        before = owners(second)
+        with mock.patch.object(canvas, "_atomic_write_json", side_effect=interrupt):
+            with self.assertRaises(OSError):
+                store.upsert_node(target, kind="verification", status_value="done",
+                                  summary="First attempt", evidence_refs=refs)
+        self.assertIsNone(store.read(target))
+        self.assertTrue(owners(first))
+        recovery = subprocess.run(
+            [sys.executable, "-B", "-I", str(SCRIPT), "project-status", "--cwd", str(self.base)],
+            capture_output=True, timeout=60, env=os.environ.copy(),
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        self.assertEqual(recovery.returncode, 0, recovery.stderr)
+        self.assertEqual(json.loads(recovery.stdout)["links"][0]["head"], self.canvas_id)
+        cold = canvas.CanvasStore(root=self.root)
+        self.assertEqual(owners(first), [])
+        self.assertEqual(owners(second), before)
+        node = cold.upsert_node(target, kind="verification", status_value="done",
+                                summary="Committed evidence", evidence_refs=refs)
+        for obj in (first, second):
+            matches = [owner for owner in owners(obj) if owner.get("canvas_id") == target]
+            self.assertEqual([owner["node_id"] for owner in matches], [node["node_id"]])
+        self.assertIn(before[0], owners(second))
 
     def test_snapshot_reference_promotes_pin_without_entering_semantic_search(self) -> None:
         captured = self.snapshots.capture_post_tool_use(

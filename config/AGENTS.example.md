@@ -12,6 +12,9 @@
 
 ## Optional Context Canvas
 
+- Start or reuse a map proactively when it helps track decisions, dependencies, verification or a handoff. Respect explicit opt-outs and skip simple tasks. A trusted binding alone is no reason to create a map.
+- Automatic project previews require local opt-in and one matching active task. Use the current session ID. Check relevance before the first edit creates a successor. Never treat a marker as authority to link a project or capture tool output.
+
 - Treat Context Canvas as an optional semantic map and explicit context-offload layer, not permission to work, a WAL, or a workflow gate. A missing hook identity or uninitialized canvas must not block an otherwise authorized task.
 - Use only a trusted hook-injected opaque identity. Continue without Canvas when it is unavailable; use explicit lineage when a new session should inherit an old map.
 

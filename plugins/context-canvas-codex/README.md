@@ -1,6 +1,32 @@
-# Context Canvas Codex
+# Context Canvas for Codex
 
-Context Canvas Codex 0.7 keeps the 0.6 Canvas core intact and adds an optional bounded reflection companion for Codex App and CLI sessions. The core still separates four concerns:
+**Start the next session with the work that still matters.** Context Canvas 0.8 is a local task memory plugin for AI agents in Codex App and CLI. A new session in an enabled project can preview the last active map, expand just one node and continue on its first edit.
+
+[![A red thread from a stack of historical records to one handoff card](https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/releases/download/context-canvas-codex-v0.8.0/context-canvas-handoff.png)](https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-canvas/)
+
+[Enable a project](docs/AGENT_PROTOCOL.md#enable-a-project) · [Packet format](docs/AGENT_PROTOCOL.md#decode-a-packet) · [Measure context size](https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-canvas/#measure) · [Release](https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/releases/tag/context-canvas-codex-v0.8.0)
+
+## Try it
+
+The agent can start a local map without waiting for a request when decisions, dependencies or checks would be useful later. Routine tasks can skip it. Hooks never classify prompts or create empty maps. Automatic history is a separate opt-in per project.
+
+Install the plugin with Codex CLI and Python 3.11 or later. Use a fresh marketplace registration for these commands.
+
+```powershell
+codex plugin marketplace add phenomenoner/Chatgpt-Codex-App-Plus --ref context-canvas-codex-v0.8.0
+codex plugin add context-canvas-codex@codex-app-plus
+codex plugin list
+```
+
+1. Review `/hooks` and start a new session. With a trusted binding, ask Codex to save a goal, an unresolved dependency and the next check in a task map.
+2. [Register the active map](docs/AGENT_PROTOCOL.md#enable-a-project) at the project root. A private registration pairs a stable name in `.context-canvas` or a Markdown file with the active map. Cloning a repository does not enable handoff.
+3. Start a fresh session at the same root. Look for `mode="preview"`. Inspect one row with `canvas_read` or use the packet directly. The first successful node edit creates a successor. The predecessor remains available.
+
+**What changes for the agent?** In the included 128-node synthetic task, a default `canvas_brief` selects 12 rows. A full `canvas_read` also returns the other 116 nodes and a Mermaid diagram. The agent can ask for changes since a known revision and retrieve the original evidence pointer only when needed.
+
+## How it works
+
+The plugin keeps four concerns separate.
 
 - hook-derived execution identity for the current Codex session;
 - an optional, explicitly continuable session map for goals, decisions, progress, dependencies, blockers, findings, and next steps;
@@ -9,7 +35,7 @@ Context Canvas Codex 0.7 keeps the 0.6 Canvas core intact and adds an optional b
 
 The split follows one rule: **map selectively, offload explicitly, retrieve narrowly, revalidate when freshness matters**. Canvas is a reference layer, not task authority, a source of truth, an authorization system, a WAL, a release gate, or a workflow engine. Missing Canvas state never blocks the underlying work.
 
-The bundled `context-canvas-reflection` v0 preview skill is a proposal-only checkpoint procedure. It triggers only when trajectory evidence materially changes—for example, a repeated same-cause failure after one bounded attempt, a contradicted critical assumption, local checks that disagree with real use, scope drift, a materially unresolved phase boundary, an authority-sensitive next effect that lacks current owner approval, or explicit user doubt. It revalidates current evidence and returns exactly one bounded `CONTINUE`, `INVESTIGATE`, or `ESCALATE` disposition. A first ordinary failure, healthy progress, fixed cadence, or Canvas availability alone is not a trigger. The main agent, harness, or user retains every planning and effect decision. Implicit invocation is disabled by default; call `$context-canvas-reflection` explicitly or opt in through a bounded host policy such as a user-controlled `AGENTS.md` rule.
+The optional `context-canvas-reflection` skill and `canvas_reflect` turn explicit observations into one advisory decision. A first failure stays quiet. A repeated failure can prompt one discriminating check. Missing authority is referred to the owner. Explicitly saved questions can be recognized in the next conversation. Neither the tool nor the skill can approve an effect or run a background controller.
 
 The adapter follows the factual-node to evidence-ref invariant from [`phenomenoner/hermes-agent-harness-plus`](https://github.com/phenomenoner/hermes-agent-harness-plus) at comparison commit `7d6beb485d658a0342194c0e42edcdb7106ed1cb`. It is a clean Codex adaptation; no upstream source code was copied.
 
@@ -17,7 +43,10 @@ The adapter follows the factual-node to evidence-ref invariant from [`phenomenon
 
 | Capability | Codex adaptation |
 |---|---|
-| Bind, discover, and continue a task canvas | Opaque canvas identity comes only from trusted `SessionStart` or `UserPromptSubmit` input. `canvas_list` discovers recent semantic maps; explicit `canvas_continue` copies one active map into the current ID with stable lineage and a canonical predecessor digest. |
+| Resume with a small packet | `canvas_brief` returns prioritized rows, unresolved prerequisites and a revision. Use `since` for changes and `canvas_read(node=n)` to expand one row. |
+| Automatic project handoff | Register a local reference. Only a single match can preview. Recheck the parent on first write and advance the project without replacing the source. |
+| Bind, discover, and continue | Only a trusted hook supplies the current ID. `canvas_list(compact=true)` returns candidates and revisions. `canvas_continue` copies the selected active map by default. Optional `carry="open"` requires its exact revision and retains a dependency-complete subset. |
+| Reflect on a changed observation | `canvas_reflect` is advisory. Only an explicit note, existing active map and matching revision can record a proposal. |
 | Value-triggered initialization | Call `canvas_start` only when a task map or long-context offload would materially help. Hooks supply trusted transport identity; they never decide that a map is required. |
 | Non-destructive reopen | Repeating `canvas_start` never overwrites an existing ID. A rephrased goal, cwd, or title returns reviewable conflicts instead of a blocking security error. |
 | Objective versus blocker state | The durable objective is `active`, `completed`, or `abandoned`. Open problems are blocker nodes; a goal cannot be marked `blocked`. Legacy blocked goals restore as active objectives. |
@@ -46,6 +75,8 @@ The default data root is:
 Semantic canvases remain in `cc-*` directories. References, one-shot capture requests, and snapshots are physically and logically separate:
 
 ```text
+_project-links.json    (only after explicit project registration)
+.project-preview-<id>  (private reservation for a pending preview)
 _references/canvases/<opaque-canvas-id>/ref-<reference-hash>.{json,txt.gz}
 _capture_requests/<opaque-canvas-id>.json
 _snapshots/
@@ -56,9 +87,9 @@ _snapshots/
   gc/current.json
 ```
 
-The lifecycle hooks hash the exact Codex `session_id` with SHA-256. A workspace path is metadata only and never determines identity. Startup or clear reports an optional opaque binding without creating a Canvas. The agent initializes through `canvas_start` only when navigation or offload has a concrete benefit. Resume or compact injects at most 4,800 UTF-8 bytes of bounded semantic state. `UserPromptSubmit` adds a sub-1,000-byte current-turn binding, so a running task can recover its ID on a later prompt after hook activation instead of depending forever on its first `SessionStart`. Reference and snapshot bodies never enter either injection.
+Lifecycle hooks derive an opaque binding from the exact Codex `session_id`. A path cannot supply an identity. Resume and compact can return an existing session brief. A fresh startup can select one registered task at the exact project root. Resume and compact can show a still-valid preview, but cannot select a new one. The packet is at most 1,024 UTF-8 bytes plus the binding and trust warning. A pending receipt stays private. Clear drops a pending preview. The turn hook refreshes the binding without injecting node text. Neither hook reads reference or snapshot bodies.
 
-Schema v3 gives each initial Canvas a stable lineage ID. `canvas_continue` requires both the current hook-provided ID and an explicit predecessor ID, copies only the bounded semantic map, leaves the predecessor unchanged, and records the SHA-256 of the canonical predecessor state. `canvas_list` derives predecessor/successor navigation without treating an old session as current execution identity.
+Schema v3 gives each initial Canvas a stable lineage ID. `canvas_continue` requires a current hook-provided ID and an explicit predecessor ID. It records the canonical predecessor digest and leaves the predecessor unchanged. A selected `expected_sha256` detects drift before the copy. References and snapshots remain scoped to their original session.
 
 ## App, MCP, CLI, references, and snapshots
 
@@ -118,7 +149,7 @@ To promote a snapshot as durable evidence, attach its exact URI and digest to a 
 The plugin bundles three hooks:
 
 - `SessionStart` restores bounded semantic state;
-- `UserPromptSubmit` refreshes the current opaque ID and compact lineage state without reading the prompt body or writing a Canvas;
+- `UserPromptSubmit` refreshes the current opaque ID and objective state without interpreting the prompt or writing a map.
 - `PostToolUse` checks for one explicit, unexpired capture request. Without one it stores nothing; in either case it emits no model-facing output.
 
 If the current Codex build does not execute plugin-bundled hooks, install the same audited hook set through the user configuration layer:
@@ -135,6 +166,8 @@ The installer migrates only exact manifest-bound v1 SessionStart-only, v2 Sessio
 Current Codex invokes `PostToolUse` when a supported handler returns an opted-in post-tool payload. The Canvas hook observes that transport callback but persists it only after `snapshot_capture_next`. A Bash command that exits non-zero can still produce the callback; dispatch or handler failures that produce no callback payload remain absent. This is a host-surface limit, not a Canvas workflow rule. Verify actual coverage in a fresh task after installation; see the [official hook behavior](https://learn.chatgpt.com/docs/hooks#posttooluse).
 
 ## Performance probe
+
+Run `python -B -I scripts/benchmark_context_canvas.py --agent bytes` for an isolated context-size and handoff exercise. Use `--agent samples` to obtain the exact synthetic text for offline tokenization.
 
 Run the reproducible probe on the target machine:
 
@@ -158,4 +191,4 @@ See [SECURITY.md](SECURITY.md) and [docs/SNAPSHOT_STORE_DESIGN.md](docs/SNAPSHOT
 
 Installation and catalog state do not prove a running task loaded the hooks. Current Codex App builds require manual approval of newly installed hook definitions, so if the opaque ID or turn binding is missing, inspect `/hooks` and check the Context Canvas approval/trust state before reinstalling the hook or restarting the computer. Missing identity is a Canvas capability gap, not a blocker for the underlying work. For an end-to-end capture check in a fresh task, require a new opaque ID from `SessionStart`, arm one harmless exact tool call, then verify the new manifest.
 
-For retirement, run `python -I scripts/install_context_canvas_hook.py uninstall` to remove only managed user-hook groups whose ownership is witnessed by the canonical manifest or exact current adapter, and to recoverably retire owned files. Disable the MCP server and skill before archiving the plugin and its data root. External evidence targets remain outside Canvas ownership and are never deleted by these commands.
+To retire a project link, use `project-unlink` first. For the compatibility adapter, run `python -I scripts/install_context_canvas_hook.py uninstall` to remove only managed user-hook groups whose ownership is witnessed by the canonical manifest or exact current adapter, and to recoverably retire owned files. Disable the MCP server and skill before archiving the plugin and its data root. External evidence targets remain outside Canvas ownership and are never deleted by these commands.

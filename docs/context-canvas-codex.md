@@ -15,31 +15,36 @@ revalidate when freshness matters**. Canvas is not a source of truth,
 authorization system, WAL, release gate, or workflow engine. Missing identity,
 map state, lineage, or synchronization never blocks otherwise authorized work.
 
-Version 0.7 adds `context-canvas-reflection` v0 as an advisory preview skill, not as a
-fifth Canvas persistence concern. At a meaningful trajectory checkpoint it
-revalidates current evidence, optionally reads one active Canvas plus at most
-two directly relevant managed-reference chunks, and returns one bounded
-`CONTINUE`, `INVESTIGATE`, or `ESCALATE` disposition. Its triggers include a
-repeated same-cause failure after one bounded attempt, a contradicted critical
-assumption, local checks that disagree with real use, material scope drift or
-phase-boundary uncertainty, an authority-sensitive next effect, and explicit
-user doubt. First ordinary failures, healthy progress, fixed cadence, task
-size, and Canvas presence or absence are non-triggers. The skill never owns a
-replan, rollback, pause, publication, external effect, or Canvas lifecycle.
-Implicit invocation is disabled in the public plugin by default. Call the skill
-explicitly or opt in through a bounded trigger policy in a user-controlled
-`AGENTS.md`.
+Context Canvas 0.8 adds a compact navigation packet, revision checks and a local
+reflection helper. The [agent protocol](../plugins/context-canvas-codex/docs/AGENT_PROTOCOL.md)
+specifies the wire format and explains why a missing comparison base returns
+a fresh view. Carried maps remain v3. Only an explicit open carry selects fewer
+nodes. The highest node ID and transitive prerequisites survive that selection.
+
+The optional reflection skill checks one material change in the evidence.
+It can use `canvas_reflect` to route an explicit signal, look up a prior
+question or record a new proposal with a revision check. Implicit invocation
+remains disabled by default. A first ordinary failure or a healthy iteration
+requires no reflection. The helper neither observes prompts nor controls work.
 
 The design was compared with
 [`phenomenoner/hermes-agent-harness-plus`](https://github.com/phenomenoner/hermes-agent-harness-plus)
 at commit `7d6beb485d658a0342194c0e42edcdb7106ed1cb`. This is a clean Codex
 adaptation; no Hermes source code is copied.
 
+## Can a new session pick up a project automatically?
+
+Yes, after [explicit local registration](../plugins/context-canvas-codex/docs/AGENT_PROTOCOL.md#enable-a-project). A README, WAL or sidecar holds a stable name. The local index stores the directory identity and current task. The plugin does not select by directory name, scan parent directories or load instructions from the marker.
+
+A new session with one active match receives a compact preview at startup. Resume and compact can reuse a valid selection. They never replace a cleared, expired or stale preview. Its first successful node edit revalidates the predecessor, writes the edited successor and advances just that reference. A missing marker, changed directory or competing selection suppresses automatic preview. Stale sessions must review the new head. Clearing a pending preview leaves the source intact. Use `project-skip` for unrelated work and `project-unlink` to disable the route.
+
+The [measurement](https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-canvas/#measure) compares the exact UTF-8 text of different projections of one synthetic task. Session hooks use a separate, smaller budget. Model usage also depends on client serialization and follow-up reads.
+
 ## Capability alignment
 
 | Concern | Codex behavior |
 |---|---|
-| Task binding | SHA-256 of trusted `SessionStart.session_id` or `UserPromptSubmit.session_id`; workspace paths remain metadata |
+| Task binding | SHA-256 of trusted `SessionStart.session_id` or `UserPromptSubmit.session_id`; a path alone never supplies a binding |
 | Initialization | Explicit `canvas_start` only when navigation or context offload has a concrete benefit; no duration trigger |
 | Session map | Canvas JSON v3 with objective state, lineage compatibility, dependency edges, bounded search, Mermaid, and closeout |
 | Long-context offload | `reference_put`, digest-bound `reference_search`, explicit `reference_preview`, bounded `reference_read`, and `reference_delete` over policy-redacted UTF-8 text |
@@ -59,6 +64,9 @@ flowchart LR
     SS["SessionStart"] --> BIND["optional opaque binding"]
     UP["UserPromptSubmit"] --> BIND
     BIND --> MAP["bounded session map"]
+    SS --> MATCHPROJECT{"empty session and one enabled task?"}
+    MATCHPROJECT -->|"yes"| PREVIEW["read-only parent view and private receipt"]
+    PREVIEW -->|"first verified edit"| MAP
     APP["Codex App or CLI"] --> MCP["local stdio MCP"]
     MCP --> MAP
     MCP --> REF["explicit text references"]
@@ -85,6 +93,8 @@ context-canvas-codex/
 ├── cc-<opaque-id>/
 │   ├── canvas.json
 │   └── closeout.md
+├── _project-links.json    (opt-in local routes and receipts)
+├── .project-preview-<id>  (private, temporary reservation)
 ├── _references/
 │   └── canvases/cc-<opaque-id>/ref-<digest>.{json,txt.gz}
 ├── _capture_requests/
@@ -181,7 +191,7 @@ the new one-shot hook path does not create them.
 
 The local stdio MCP server exposes:
 
-- `canvas_start`, `canvas_continue`, `canvas_list`, `canvas_upsert_node`,
+- `canvas_brief`, `canvas_reflect`, `canvas_start`, `canvas_continue`, `canvas_list`, `canvas_upsert_node`,
   `canvas_set_status`, `canvas_read`, `canvas_search`, `canvas_closeout`;
 - `reference_put`, `reference_read`, `reference_search`, `reference_preview`,
   `reference_delete`;
@@ -210,8 +220,10 @@ as the CLI invocation.
 
 ## Install and prove only the surface you use
 
+Install the 0.8.0 release in a fresh marketplace. Confirm that the host offers `canvas_brief` and `canvas_reflect` before using them.
+
 ```powershell
-codex plugin marketplace add phenomenoner/Chatgpt-Codex-App-Plus --ref context-canvas-codex-v0.7.0
+codex plugin marketplace add phenomenoner/Chatgpt-Codex-App-Plus --ref context-canvas-codex-v0.8.0
 codex plugin add context-canvas-codex@codex-app-plus
 codex plugin list
 ```

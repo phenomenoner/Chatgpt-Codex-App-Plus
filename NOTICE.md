@@ -14,3 +14,7 @@ The following components are references only and are not redistributed or relice
 Exact pointer revisions are recorded in `manifest/public-sources.json` and `manifest/public-lock.json`. Consult each upstream repository for its current license, notices, installation instructions, and security policy.
 
 The vendored collection and pointer catalog refer to OpenAI Codex, ChatGPT, Claude, MCP, A2A, and other products or standards. Those names and trademarks belong to their respective owners. This independent community project is not endorsed by or affiliated with OpenAI, Anthropic, the Model Context Protocol project, or referenced upstream projects.
+
+## Context Canvas release illustration
+
+The handoff illustration in the 0.8.0 release was generated for this project with OpenAI image generation. It illustrates the relationship between the full task history and a selective brief. The benchmark and interactive example use synthetic data.

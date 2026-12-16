@@ -1,0 +1,90 @@
+{
+  "product": "Context Canvas for Codex",
+  "version": "0.8.0",
+  "fixture": "Synthetic offline import task in Traditional Chinese with 1, 12, 64 or 128 nodes.",
+  "procedure": "python -B -I plugins/context-canvas-codex/scripts/benchmark_context_canvas.py --agent samples",
+  "source": "https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/blob/context-canvas-codex-v0.8.0/plugins/context-canvas-codex/scripts/benchmark_context_canvas.py",
+  "tokenizer": "o200k_base",
+  "vocabulary_sha256": "446a9538cb6c348e3516120d7c08b09f57c36495e2acfffe59a5bf8b0cfb1a2d",
+  "scope": "Lengths of one response text. Restore includes the lifecycle binding and trust warning. Excludes tool definitions, request and transport overhead, repeated representations, and follow-up retrieval. These projections have different information content and do not predict conversation cost.",
+  "series": {
+    "full": "canvas_read with Mermaid",
+    "brief": "canvas_brief with default byte budget",
+    "restore": "SessionStart compact output text",
+    "same": "revision unchanged",
+    "node": "one expanded node",
+    "delta": "a resolved blocker and its newly actionable dependent"
+  },
+  "measurements": {
+    "full_1": {
+      "utf8_bytes": 1160,
+      "o200k_base_tokens": 399
+    },
+    "restore_1": {
+      "utf8_bytes": 546,
+      "o200k_base_tokens": 198
+    },
+    "brief_1": {
+      "utf8_bytes": 386,
+      "o200k_base_tokens": 141,
+      "rows": 1,
+      "omitted": 0
+    },
+    "full_12": {
+      "utf8_bytes": 6238,
+      "o200k_base_tokens": 1984
+    },
+    "restore_12": {
+      "utf8_bytes": 1074,
+      "o200k_base_tokens": 355
+    },
+    "brief_12": {
+      "utf8_bytes": 1466,
+      "o200k_base_tokens": 423,
+      "rows": 12,
+      "omitted": 0
+    },
+    "full_64": {
+      "utf8_bytes": 33072,
+      "o200k_base_tokens": 9940
+    },
+    "restore_64": {
+      "utf8_bytes": 1075,
+      "o200k_base_tokens": 347
+    },
+    "brief_64": {
+      "utf8_bytes": 1477,
+      "o200k_base_tokens": 415,
+      "rows": 12,
+      "omitted": 52
+    },
+    "full_128": {
+      "utf8_bytes": 66210,
+      "o200k_base_tokens": 19732
+    },
+    "restore_128": {
+      "utf8_bytes": 1111,
+      "o200k_base_tokens": 365
+    },
+    "brief_128": {
+      "utf8_bytes": 1523,
+      "o200k_base_tokens": 433,
+      "rows": 12,
+      "omitted": 116
+    },
+    "same_128": {
+      "utf8_bytes": 31,
+      "o200k_base_tokens": 13
+    },
+    "node_128": {
+      "utf8_bytes": 479,
+      "o200k_base_tokens": 171
+    },
+    "delta_128": {
+      "utf8_bytes": 458,
+      "o200k_base_tokens": 159,
+      "rows": 2,
+      "omitted": 0
+    }
+  }
+}

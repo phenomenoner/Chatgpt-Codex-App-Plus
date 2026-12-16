@@ -1,13 +1,13 @@
 # About ChatGPT Codex App Plus
 
-Codex App Plus is a public-safe distribution for developers who want local long-task context, bounded evidence-first checkpoint reflection, an optional A2A operations skill, and reproducible Codex customization without publishing private runtime state. General engineering workflows now have a separate canonical home in the Smart Agentic Engineering Toolkit.
+ChatGPT Codex App Plus is a community toolkit for people who build with Codex App and Codex CLI. Its [Context Canvas](https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-canvas/) plugin gives AI agents local task memory across sessions. The project also distributes an optional A2A operations skill, configuration examples and links to separately maintained engineering tools.
 
-Repository description:
+## Why keep a task map?
 
-> Public-safe Codex bundle: local Context Canvas with bounded reflection, A2A operations, pinned toolkit links, and fail-closed synchronization.
+A new agent can pick up a failing check, see which change depends on it and open the exact evidence pointer. It can compare revisions, carry open work to a new conversation and recognize a question that a previous agent already raised.
 
-Suggested GitHub topics:
+Automatic handoff is off until a project owner registers a reference locally. The first successful node edit creates a successor. A marker committed to Git carries a short name. Each developer decides which local task to associate with that name.
 
-`openai-codex` · `codex-cli` · `chatgpt` · `ai-agents` · `agent-tools` · `developer-tools` · `context-management` · `task-management` · `code-review` · `workflow-automation` · `multi-agent` · `powershell` · `python` · `mcp` · `local-first` · `productivity` · `automation`
+[Get started](README.en.md#install-context-canvas) · [繁體中文](README.md) · [Agent protocol](plugins/context-canvas-codex/docs/AGENT_PROTOCOL.md) · [Component catalog](catalog/components.json) · [Security](SECURITY.md)
 
-This is an independent community project. Product and project names belong to their respective owners.
+This independent community project is distributed under the [MIT License](LICENSE). Product names belong to their respective owners.

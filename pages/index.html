@@ -5,8 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#f7f2e9">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23171719'/%3E%3Cpath d='M18 38l12-20 5 10 11-2-14 20-5-10z' fill='%23ef6d54'/%3E%3C/svg%3E">
-  <meta name="description" content="給 Codex App user 的 token 壓力解法：Context Canvas、Baton Fanout，以及 canonical Smart Agentic Engineering Toolkit。">
-  <title>Token 不要浪費在繞路上｜Codex App Plus Seminar</title>
+  <meta name="description" content="Codex App Plus 社群工具箱。用 Context Canvas 保留任務進度、跨對話接續工作，再依任務需要選用 Baton Fanout 和 Smart Agentic Engineering Toolkit。">
+  <link rel="canonical" href="https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/">
+  <link rel="sitemap" type="application/xml" href="sitemap.xml">
+  <title>Codex App Plus｜Context Canvas、代理分工與工程技能</title>
   <style>
     :root {
       --paper: #f7f2e9;
@@ -997,8 +999,8 @@
             <div class="tool-icon">⌁</div>
             <h3>任務地圖</h3>
             <div class="tool-name">context-canvas-codex</div>
-            <p>把目標、決策、依賴、blocker 與驗證節點留在本機；大塊證據用指標回到原始檔案，遇到 meaningful checkpoint 再做一次 bounded reflection。</p>
-            <div class="tool-outcome">少走冤枉路</div>
+            <p>在啟用的專案開新對話，先讀任務摘要。遇到阻礙時，能沿著節點查回當時的證據。</p>
+            <div class="tool-outcome"><a href="context-canvas/">體驗跨對話接續</a></div>
           </article>
           <article class="tool-card baton">
             <div class="tool-index">02 / DISPATCH</div>
@@ -1024,16 +1026,16 @@
       <span class="slide-number">04</span>
       <div class="slide-inner">
         <div class="kicker">01 / Context Canvas Codex</div>
-        <h2 class="section-title">給 agent 一張<br><em>會留證據的任務地圖。</em></h2>
+        <h2 class="section-title">換個對話，<br><em>從上次的進度接手。</em></h2>
         <div class="canvas-grid">
           <div>
-            <p class="lede" style="margin-top:0;">把 agent 想成在走迷宮：走著走著，可能忘記自己已經探索過哪一條路。地圖把「目前的形狀」留在手邊，讓它更快回到正確路線。</p>
+            <p class="lede" style="margin-top:0;">Context Canvas 把任務進度留在本機。新對話先讀摘要，需要時再展開一筆或比較版本。</p>
             <div class="principle-list">
-              <div class="principle-item"><div class="num">1</div><div><strong>Keep the shape</strong><span>留下目標、決策、依賴與下一步，不把整本日記塞回腦袋。</span></div></div>
-              <div class="principle-item"><div class="num">2</div><div><strong>Keep the receipts</strong><span>短摘要指回原始 diff、測試或研究結果；需要時再回去看證據。</span></div></div>
-              <div class="principle-item"><div class="num">3</div><div><strong>Resume with a route</strong><span>遇到 resume、compact、handoff，不用從零猜「我們做到哪裡」。</span></div></div>
+              <div class="principle-item"><div class="num">1</div><div><strong>主動記下關鍵進度</strong><span>當目標、相依工作或驗證結果值得留存，代理可以自行建立地圖。</span></div></div>
+              <div class="principle-item"><div class="num">2</div><div><strong>先預覽，再接續</strong><span>專案啟用且只有一份符合的任務時，首次成功編輯才會建立後繼地圖。</span></div></div>
+              <div class="principle-item"><div class="num">3</div><div><strong>找出重複失敗的原因</strong><span>遇到矛盾時，反思工具依照新觀察提出一項調查建議。</span></div></div>
             </div>
-            <div class="canvas-note"><b>好懂的比喻：</b>像網頁 cache 一樣，熟悉的地形不用每次重新勘探；走到岔路時再重驗證據，選一個 bounded 的繼續、調查或升級方向。Reflection 只是建議，不會接管 agent。</div>
+            <div class="canvas-note"><a href="context-canvas/"><b>試試交接範例，查看 128 節點的 token 量測</b></a></div>
           </div>
           <div class="map-board" aria-label="Context Canvas 任務地圖互動示意">
             <div class="maze" aria-hidden="true"></div>
@@ -1046,7 +1048,7 @@
             <button class="node finding" type="button" data-map-node="finding"><span class="node-kind">FINDING</span><strong>找到關鍵線索</strong></button>
             <button class="node verify" type="button" data-map-node="verify"><span class="node-kind">VERIFY</span><strong>測試通過</strong></button>
             <button class="node blocked" type="button" data-map-node="blocked"><span class="node-kind">BLOCKER</span><strong>這條路不通</strong></button>
-            <div class="map-status" id="mapStatus" aria-live="polite"><b>點一個節點：</b>地圖不是漂亮的圖，它是下一次回來時的路標。</div>
+            <div class="map-status" id="mapStatus" aria-live="polite">選一個節點，看看下次接手時能查回哪些紀錄。</div>
           </div>
         </div>
       </div>
@@ -1312,7 +1314,7 @@
           ['完成，但收尾也由自己扛', '所有 patch、測試與矛盾都回到同一個 context；工作沒有分流，合併成本也沒有消失。', '可能重複', '1 條線']
         ],
         team: [
-          ['先把任務形狀畫出來', 'Context Canvas 留下目標、依賴、blocker 與驗證節點；下一次回來，先看到路線再看細節。', '較少', '先畫地圖'],
+          ['先把任務形狀畫出來', 'Context Canvas 保留目標、阻礙與驗證結果。下次回來先讀摘要，有需要再展開。', '較少', '先畫地圖'],
           ['Baton 先踩煞車', '先問是否值得派工、工序是否獨立、每個檔案誰負責，避免「多派幾個」反而增加協調成本。', '較少', '分工前判斷'],
           ['Luna workers 平行施工', '需要時以原生 model／effort override 派 bounded worker；實作回合可以平行，但寫入所有權保持清楚。', '較少', '多條線'],
           ['主 agent 收斂與驗收', 'proposal 回來後，主 agent 重新讀檔、檢查範圍、套用 patch、跑測試，最後才做完成判斷。', '可回看', '多線 → 1 個結果']

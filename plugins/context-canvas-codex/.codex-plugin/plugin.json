@@ -1,28 +1,29 @@
 {
   "name": "context-canvas-codex",
-  "version": "0.7.0+codex.20260825200846",
-  "description": "Optional session task maps, explicit context offload, one-shot captures, and an opt-in evidence-first reflection preview for Codex App and CLI.",
+  "version": "0.8.0+codex.20261216192506",
+  "description": "Local task memory for Codex agents. Preview the last active task in an enabled project, continue on the first edit and retrieve only what changed.",
   "author": {
     "name": "phenomenoner"
   },
-  "homepage": "https://github.com/phenomenoner/Chatgpt-Codex-App-Plus",
+  "homepage": "https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-canvas/",
   "repository": "https://github.com/phenomenoner/Chatgpt-Codex-App-Plus",
   "license": "MIT",
   "keywords": [
+    "agent-memory",
+    "cross-session",
     "context-management",
     "task-map",
-    "evidence",
+    "mcp",
     "reflection",
-    "snapshot",
-    "cache",
-    "windows"
+    "evidence",
+    "snapshot"
   ],
   "skills": "./skills/",
   "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "Context Canvas Codex",
-    "shortDescription": "Navigate, offload context, and reflect at meaningful checkpoints.",
-    "longDescription": "Adds an optional session map for goals, decisions, progress, dependencies, blockers, and next steps. Large textual results can be offloaded into explicit, bounded, searchable references, retrieved in chunks, or viewed through explicit deterministic exact-slice lenses for logs and line-oriented search results. Derived previews are ephemeral and never replace the stored body. A separate PostToolUse history capture is off by default and stores only the next explicitly requested callback. An opt-in v0 reflection preview revalidates current evidence at meaningful trajectory checkpoints and recommends one bounded CONTINUE, INVESTIGATE, or ESCALATE disposition; implicit discovery is disabled by default, and the skill never becomes a controller or authority. Trusted hook IDs provide transport provenance for Canvas actions; missing Canvas state never blocks the underlying task and Canvas is not an authority, workflow engine, WAL, or source of truth.",
+    "shortDescription": "Pick up open work in a fresh Codex session.",
+    "longDescription": "Agents can start a task map when useful without a special prompt. Enable handoff per project. A new session previews one matching task and creates a successor only on the first node edit. Inspect a compact brief, expand one row or compare revisions. Keep an evidence-backed map, record a reflection question and retrieve explicitly saved text or tool snapshots. Canvas is not an authority. Recheck stored claims before acting.",
     "developerName": "phenomenoner",
     "category": "Productivity",
     "capabilities": [
@@ -30,9 +31,9 @@
       "Write"
     ],
     "defaultPrompt": [
-      "Create or restore an optional task map when navigation or offload would add value.",
-      "List my recent task canvases, continue the relevant lineage, or run one bounded reflection at a meaningful checkpoint.",
-      "Store, search, preview, or retrieve explicit references and opted-in historical tool snapshots for this task."
+      "Create or restore a small agent brief when navigation or offload would add value.",
+      "Help me choose a predecessor, continue its open work and check any unresolved proposals.",
+      "Search stored references or reflect once on a repeated failure using current evidence."
     ]
   }
 }

@@ -148,11 +148,139 @@ def _cold_snapshot_samples(
     return _measure(iterations, capture)
 
 
+def _agent_samples() -> dict[str, str]:
+    """Deterministic, isolated workload. Export response text for an offline tokenizer."""
+    from unittest.mock import patch
+
+    spec = importlib.util.spec_from_file_location("context_canvas_benchmark_mcp", MCP_SCRIPT)
+    if spec is None or spec.loader is None:
+        raise RuntimeError("Context Canvas MCP is unavailable")
+    mcp = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mcp)
+    core = mcp.canvas
+    samples: dict[str, str] = {}
+    session = "agent-context-sample"
+    cid = core.derive_canvas_id(session)
+    with tempfile.TemporaryDirectory(prefix="context-canvas-agent-") as folder, patch.dict(
+        os.environ, {core.TEST_MODE_ENV: "1", core.TEST_ROOT_ENV: str(Path(folder) / "data")}
+    ), patch.object(core, "now_iso", return_value="2026-01-01T12:00:00.000000Z"):
+        server = mcp.Server()
+        server.dispatch({"jsonrpc": "2.0", "id": 1, "method": "initialize"})
+        server.dispatch({"jsonrpc": "2.0", "method": "notifications/initialized"})
+        store = server.store
+
+        def call(key: str, name: str, **arguments: Any) -> dict[str, Any]:
+            response = server.dispatch({
+                "jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                "params": {"name": name, "arguments": arguments},
+            })["result"]
+            if response["isError"]:
+                raise RuntimeError(response["structuredContent"])
+            samples[key] = response["content"][0]["text"]
+            return response["structuredContent"]
+
+        samples["tools"] = json.dumps(mcp.TOOLS, ensure_ascii=False, separators=(",", ":"))
+        samples["absent_turn"] = core.user_prompt_submit_output(
+            {"session_id": session, "turn_id": "turn-1", "prompt": "resume"}, store
+        )["hookSpecificOutput"]["additionalContext"]
+        store.initialize(cid, goal="修復離線匯入，保留原始檔，確認中斷後能從最後一筆繼續。")
+        has_brief = "canvas_brief" in mcp.TOOL_HANDLERS
+
+        def measure(size: int) -> dict[str, Any]:
+            call(f"full_{size}", "canvas_read", canvas_id=cid)
+            samples[f"restore_{size}"] = core.session_start_output(
+                {"session_id": session, "source": "compact"}, store
+            )["hookSpecificOutput"]["additionalContext"]
+            if not has_brief:
+                return {}
+            restored = json.loads(samples[f"restore_{size}"].split("\n", 1)[1])
+            if 1 in restored["cut"] or (size > 1 and not {
+                "next", "check", "block", "wait"
+            }.issubset({row[3] for row in restored["rows"]})):
+                raise RuntimeError("missing decision-relevant context in the compact restore")
+            return call(f"brief_{size}", "canvas_brief", canvas_id=cid)
+
+        measure(1)
+        blocker = store.add_node(
+            cid, kind="blocker", status_value="active", summary="缺少舊版本產生的多語系輸入檔"
+        )["node_id"]
+        store.upsert_node(
+            cid, kind="plan", status_value="planned", depends_on=[blocker],
+            summary="比較舊版與新版匯入後的筆數",
+        )
+        store.add_node(
+            cid, kind="action", status_value="doing", summary="先驗證中斷後的游標位置"
+        )
+        store.add_node(
+            cid, kind="verification", status_value="done", summary="空檔與單筆檔案測試通過",
+            evidence_pointer="tests/import-results.txt", evidence_sha256="2" * 64,
+        )
+        for i in range(6, 129):
+            store.add_node(
+                cid, kind=("finding", "decision", "action")[i % 3], status_value="done",
+                summary=f"Case {i}: preserve row boundaries after recovering an interrupted import.",
+                evidence_pointer=f"receipts/import-{i}.json",
+                evidence_sha256=f"{i:064x}",
+            )
+            if i in (12, 64, 128):
+                packet = measure(i)
+        if has_brief:
+            call("same_128", "canvas_brief", canvas_id=cid, since=packet["rev"])
+            call("node_128", "canvas_read", canvas_id=cid, node=5, expected_sha256=packet["rev"])
+            store.set_status(
+                cid, node_id=blocker, status_value="done",
+                evidence_refs=[{"pointer": "tests/input.txt", "sha256": "a" * 64}],
+            )
+            delta = call("delta_128", "canvas_brief", canvas_id=cid, since=packet["rev"])
+            if {row[0] for row in delta["rows"]} != {2, 3}:
+                raise RuntimeError("unblocked dependent was lost")
+            successor = core.derive_canvas_id("agent-context-successor")
+            handoff = call(
+                "handoff_128", "canvas_continue", canvas_id=successor,
+                predecessor_canvas_id=cid, expected_sha256=delta["rev"], carry="open",
+            )
+            if handoff["copied_node_count"] != delta["open_carry"]:
+                raise RuntimeError("the handoff differs from its preview")
+            fresh = call("successor", "canvas_brief", canvas_id=successor)
+            proposal = call(
+                "reflection", "canvas_reflect", signal="real_use_failure",
+                cause="resume-offset", watermark="sample-run-B", canvas_id=successor,
+                record="核對中斷後第一筆資料的實際位移", expected_sha256=fresh["rev"],
+            )
+            if not proposal["recorded"] or store.brief(cid)["rev"] != delta["rev"]:
+                raise RuntimeError("a new observation failed or the source map changed")
+    return samples
+
+
+def _report_agent_samples(export: bool) -> None:
+    samples = _agent_samples()
+    output: dict[str, Any] = samples if export else {
+        "metric": "utf8_bytes_of_content_text_or_hook_context",
+        "synthetic": True,
+        "bytes": {key: len(text.encode("utf-8")) for key, text in samples.items()},
+        "handoff": {
+            key: json.loads(samples["handoff_128"])[key]
+            for key in ("copied_node_count", "omitted_node_count")
+        } if "handoff_128" in samples else None,
+        "brief_cues": {
+            key: [row[3] for row in json.loads(text)["rows"]]
+            for key, text in samples.items() if key.startswith("brief_")
+        },
+    }
+    sys.stdout.buffer.write((json.dumps(output, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Benchmark Context Canvas local read surfaces")
+    parser.add_argument("--agent", choices=("bytes", "samples"),
+                        help="measure synthetic context sizes or export text for offline tokenization")
     parser.add_argument("--iterations", type=int, default=40)
     parser.add_argument("--cold-cli-iterations", type=int, default=5)
     args = parser.parse_args(argv)
+    if args.agent:
+        _report_agent_samples(args.agent == "samples")
+        return 0
     if not 3 <= args.iterations <= 500:
         parser.error("--iterations must be between 3 and 500")
     if not 1 <= args.cold_cli_iterations <= 20:
