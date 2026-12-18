@@ -1265,10 +1265,12 @@ class ContextCanvasTests(unittest.TestCase):
             )["hookSpecificOutput"]["additionalContext"]
 
         for source in ("startup", "compact", "resume"):
+            self.assertIn("canvas_open(goal)", instruction(source))
             self.assertIn("canvas_start proactively without asking", instruction(source))
             self.assertIn("Skip routine work", instruction(source))
         self.assertNotIn("canvas_start", instruction("clear"))
         hint = turn("A quick question")
+        self.assertIn("canvas_open(goal)", hint)
         self.assertIn("canvas_start without asking if", hint)
         self.assertEqual(hint, turn("Implement and verify several dependent changes"))
         self.assertLess(len(hint.encode()), 256)
@@ -3585,9 +3587,9 @@ class ContextCanvasTests(unittest.TestCase):
                 }
             )
             self.assertEqual(initialized["result"]["serverInfo"]["name"], "context-canvas-codex")
-            self.assertEqual(initialized["result"]["serverInfo"]["version"], "0.8.0")
-            self.assertIn("canvas_start without waiting for a request",
-                          initialized["result"]["instructions"])
+            self.assertEqual(initialized["result"]["serverInfo"]["version"], "0.9.0")
+            self.assertIn("canvas_open(goal) proactively", initialized["result"]["instructions"])
+            self.assertIn("trusted hook", initialized["result"]["instructions"])
             process.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n")
             process.stdin.flush()
 
@@ -3607,6 +3609,8 @@ class ContextCanvasTests(unittest.TestCase):
 
             listed = request({"jsonrpc": "2.0", "id": 4, "method": "tools/list", "params": {}})
             names = {item["name"] for item in listed["result"]["tools"]}
+            self.assertTrue({"canvas_open", "canvas_focus", "canvas_record", "canvas_handoff",
+                             "canvas_submit", "canvas_review"} <= names)
             self.assertTrue(
                 {
                     "canvas_start",
@@ -5564,4 +5568,11 @@ class ContextCanvasSnapshotTests(unittest.TestCase):
 
 
 if __name__ == "__main__":
+    task_spec = importlib.util.spec_from_file_location(
+        "test_canvas_tasks", SCRIPT.with_name("test_canvas_tasks.py")
+    )
+    assert task_spec is not None and task_spec.loader is not None
+    task_tests = importlib.util.module_from_spec(task_spec)
+    task_spec.loader.exec_module(task_tests)
+    TaskTest = task_tests.TaskTest
     unittest.main(verbosity=2)

@@ -1,7 +1,7 @@
 {
   "name": "context-canvas-codex",
-  "version": "0.8.0+codex.20261216192506",
-  "description": "Local task memory for Codex agents. Preview the last active task in an enabled project, continue on the first edit and retrieve only what changed.",
+  "version": "0.9.0+codex.20261218173407",
+  "description": "Start independent tasks without hooks, switch between subtasks, hand off a short brief and review contributions from other agents.",
   "author": {
     "name": "phenomenoner"
   },
@@ -13,6 +13,8 @@
     "cross-session",
     "context-management",
     "task-map",
+    "subtasks",
+    "collaboration",
     "mcp",
     "reflection",
     "evidence",
@@ -22,8 +24,8 @@
   "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "Context Canvas Codex",
-    "shortDescription": "Pick up open work in a fresh Codex session.",
-    "longDescription": "Agents can start a task map when useful without a special prompt. Enable handoff per project. A new session previews one matching task and creates a successor only on the first node edit. Inspect a compact brief, expand one row or compare revisions. Keep an evidence-backed map, record a reflection question and retrieve explicitly saved text or tool snapshots. Canvas is not an authority. Recheck stored claims before acting.",
+    "shortDescription": "Start tasks without hooks and resume work across sessions.",
+    "longDescription": "Start with a goal at any point. Keep a checkpoint while changing focus, split work into subtasks and review individual agent contributions. Resume by goal or import a reviewed brief. Classic project previews, references and optional snapshots remain available. Canvas is not an authority. Recheck stored claims before acting.",
     "developerName": "phenomenoner",
     "category": "Productivity",
     "capabilities": [
@@ -31,8 +33,8 @@
       "Write"
     ],
     "defaultPrompt": [
-      "Create or restore a small agent brief when navigation or offload would add value.",
-      "Help me choose a predecessor, continue its open work and check any unresolved proposals.",
+      "Start a task without hooks when navigation or offload would add value.",
+      "Find the right task, continue from its checkpoint and review proposed results.",
       "Search stored references or reflect once on a repeated failure using current evidence."
     ]
   }

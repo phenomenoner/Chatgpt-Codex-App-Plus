@@ -3,15 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Context Canvas｜讓 Codex 跨對話接續任務的本機記憶外掛</title>
-  <meta name="description" content="Context Canvas 讓 Codex 代理在新對話預覽上一份任務摘要，第一次編輯才接續。看懂專案如何啟用、精簡 JSON、版本差異與反思，並重現 128 節點的 token 量測。">
+  <title>Context Canvas｜讓 Codex 隨時開圖、跨對話接手與分工</title>
+  <meta name="description" content="Context Canvas 讓 Codex 代理在工作中途開圖，切換多個子任務，跨對話交接或審閱其他代理的成果。開始新任務不必設定 Hook。">
   <meta name="theme-color" content="#fcf6ec">
   <link rel="canonical" href="https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-canvas/">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="zh_TW">
   <meta property="og:site_name" content="ChatGPT Codex App Plus">
-  <meta property="og:title" content="Context Canvas｜換個對話，接著做。">
-  <meta property="og:description" content="在啟用的專案開新對話，讓 Codex 從目標、阻礙與下一步接手。看看 128 個節點如何濃縮成 12 筆優先摘要。">
+  <meta property="og:title" content="Context Canvas｜換個任務，也接得回來。">
+  <meta property="og:description" content="從一句目標開始，讓 Codex 接回中斷的子題，分頭查證後逐項採用成果。">
   <meta property="og:url" content="https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-canvas/">
   <meta property="og:image" content="https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/releases/download/context-canvas-codex-v0.8.0/context-canvas-handoff.png">
   <meta property="og:image:alt" content="一條紅線從厚厚的任務紀錄串到交接卡片">
@@ -25,14 +25,14 @@
     "@id": "https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-canvas/#software",
     "name": "Context Canvas",
     "alternateName": "context-canvas-codex",
-    "description": "給 Codex AI 代理使用的本機任務記憶外掛，支援跨對話接續、版本差異、單筆讀取與反思紀錄。",
+    "description": "給 Codex AI 代理用的本機任務地圖，支援對話中途開圖、跨對話接手與多代理分工。",
     "url": "https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-canvas/",
-    "softwareVersion": "0.8.0",
+    "softwareVersion": "0.9.0",
     "image": "https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/releases/download/context-canvas-codex-v0.8.0/context-canvas-handoff.png",
     "applicationCategory": "DeveloperApplication",
-    "softwareRequirements": "Python 3.11+, Codex with plugin and lifecycle hook support",
-    "license": "https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/blob/context-canvas-codex-v0.8.0/LICENSE",
-    "releaseNotes": "https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/releases/tag/context-canvas-codex-v0.8.0",
+    "softwareRequirements": "Python 3.11+ with sqlite3, Codex with plugin and MCP support",
+    "license": "https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/blob/main/LICENSE",
+    "softwareHelp": "https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/blob/main/plugins/context-canvas-codex/docs/TASKS.md",
     "author": {"@type": "Person", "name": "phenomenoner", "url": "https://github.com/phenomenoner"},
     "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
   }
@@ -54,8 +54,8 @@
       <a href="#handoff">接續示範</a>
       <a href="#measure">實測數據</a>
       <a href="#faq">常見問題</a>
-      <a href="https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/blob/context-canvas-codex-v0.8.0/README.en.md" lang="en">English</a>
-      <a href="https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/tree/context-canvas-codex-v0.8.0/plugins/context-canvas-codex">GitHub
+      <a href="https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/blob/main/README.en.md" lang="en">English</a>
+      <a href="https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/tree/main/plugins/context-canvas-codex">GitHub
         <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14 14 2M3 2h11v11" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
       </a>
     </nav>
@@ -63,22 +63,22 @@
   <main id="main">
     <section class="hero wrap" aria-labelledby="title">
       <div>
-        <h1 id="title">換個對話，<br><em>接著做。</em></h1>
-        <p>Context Canvas 為 Codex 代理保留一份本機任務地圖。新對話先看目標、卡住的原因與下一步，需要細節再展開。</p>
-        <div class="actions"><a class="primary" href="#install">安裝 0.8.0
+        <h1 id="title">換個任務，<br><em>接得回來。</em></h1>
+        <p>工作到一半臨時插單，Codex 能自己記下停點、另開一張圖。回來時看下一步，換人時交出摘要，多人分工時逐項採用成果。</p>
+        <div class="actions"><a class="primary" href="#install">安裝 0.9.0
           <svg width="17" height="17" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 1v15m-7-7 7 7 7-7" stroke="currentColor" stroke-width="1.7" fill="none"/></svg></a>
           <a href="#handoff">看交接示範</a>
         </div>
       </div>
       <figure>
         <img width="1672" height="941" fetchpriority="high" src="https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/releases/download/context-canvas-codex-v0.8.0/context-canvas-handoff.png" alt="紅線將一整疊歷史紀錄連到一張只保留幾個重點的卡片">
-        <figcaption>任務留在本機，摘要隨專案接續。</figcaption>
+        <figcaption>一句目標就能開始。新任務不需要 Hook 或既有識別碼。</figcaption>
       </figure>
     </section>
 
     <section id="handoff" class="wrap chapter" aria-labelledby="demo-title">
-      <h2 id="demo-title">開新對話，代理會看到什麼？</h2>
-      <p>新任務不必特別點名外掛。代理可以在需要追蹤相依工作或保留驗證結果時主動建圖。跨對話自動讀取歷史，則要先為專案啟用接續。</p>
+      <h2 id="demo-title">希望下個對話自動接手？</h2>
+      <p>平常用 <a href="https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/blob/main/plugins/context-canvas-codex/docs/TASKS.md">獨立任務</a> 就能暫停、切換與交接。以下示範選用的傳統地圖功能。先為專案啟用自動預覽，再看代理如何接續。</p>
       <p>假設上次正在修復一個匯入程式，測試檔還沒備齊。選一個時點，看看資料何時被讀取，何時才會寫入。這個範例只在網頁內切換，不會修改你的專案。</p>
       <div class="walk">
         <div class="steps" role="group" aria-label="選擇交接時點">
@@ -113,7 +113,7 @@
           <h2 id="measure-title">讀一份摘要，<br>需要多少 token？</h2>
           <p>這份 128 節點的合成任務，完整讀取是 19,732 個 token。預設摘要先取 12 筆，用了 433 個。其餘 116 筆仍可按需展開。</p>
           <p>只想知道進度有沒有變，可以帶上前一次的版本。若沒有變動，這個案例只需回傳 13 個 token。</p>
-          <a href="https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/blob/context-canvas-codex-v0.8.0/plugins/context-canvas-codex/docs/AGENT_PROTOCOL.md#repeat-the-offline-exercise">重現量測</a>
+          <a href="https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/blob/main/plugins/context-canvas-codex/docs/AGENT_PROTOCOL.md#repeat-the-offline-exercise">重現量測</a>
           <a href="measurements.json" type="application/json">下載數據 JSON</a>
         </div>
         <div>
@@ -135,23 +135,23 @@
 
     <section id="install" class="wrap chapter install" aria-labelledby="install-title">
       <div>
-        <h2 id="install-title">讓第一個專案<br>記得上次的進度。</h2>
-        <p>外掛採 MIT 授權，免費開放原始碼。請先備妥支援外掛的 Codex CLI 和 Python 3.11 以上版本。使用 Codex 本身的費用另計。</p>
-        <a href="https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/releases/tag/context-canvas-codex-v0.8.0">查看 0.8.0 發行說明</a>
+        <h2 id="install-title">先從一件<br>做到一半的工作開始。</h2>
+        <p>外掛採 MIT 授權，免費開放原始碼。請先備妥支援外掛與 MCP 的 Codex CLI 和含 sqlite3 的 Python 3.11 以上版本。使用 Codex 本身的費用另計。</p>
+        <a href="https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/blob/main/plugins/context-canvas-codex/docs/TASKS.md">看 0.9.0 的開圖、交接和分工範例</a>
       </div>
       <div>
         <h3>從新的市集安裝</h3>
         <div class="terminal">
-          <pre><code id="command">codex plugin marketplace add phenomenoner/Chatgpt-Codex-App-Plus --ref context-canvas-codex-v0.8.0
+          <pre><code id="command">codex plugin marketplace add phenomenoner/Chatgpt-Codex-App-Plus --ref main
 codex plugin add context-canvas-codex@codex-app-plus
 codex plugin list</code></pre>
           <button type="button" id="copy" hidden>複製指令</button>
           <span role="status" id="copy-state"></span>
         </div>
-        <p>開啟新對話，用 <code>/hooks</code> 檢查信任狀態，確認收到目前對話的識別碼。已有同名市集時，先核對來源與版本。</p>
-        <h3>選定一份進行中的任務</h3>
-        <p>有了代理建立的任務地圖後，用 <code>project-link</code> 登錄這份地圖。可以新建 <code>.context-canvas</code>，也可以在 README 或 WAL 留下一行任務名稱。每個專案都要在本機個別啟用。</p>
-        <a href="https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/blob/context-canvas-codex-v0.8.0/plugins/context-canvas-codex/docs/AGENT_PROTOCOL.md#enable-a-project">開啟專案接續設定指南</a>
+        <p>開啟新對話，確認能用 <code>canvas_open</code>。代理只需提供目標，就能為眼前工作開圖。已有同名市集時，先核對來源與版本。</p>
+        <h3>選用傳統地圖的專案預覽</h3>
+        <p>需要自動預覽時，先在 <code>/hooks</code> 審閱掛鉤。在新對話建立傳統地圖後，用 <code>project-link</code> 登錄這份地圖。可以新建 <code>.context-canvas</code>，也可以在 README 或 WAL 留下一行任務名稱。每個專案都要在本機個別啟用。</p>
+        <a href="https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/blob/main/plugins/context-canvas-codex/docs/AGENT_PROTOCOL.md#enable-a-project">開啟專案接續設定指南</a>
       </div>
     </section>
 
@@ -159,8 +159,16 @@ codex plugin list</code></pre>
       <h2 id="faq-title">常見問題</h2>
       <div>
         <details open>
-          <summary>Context Canvas 會把整段聊天放進下一個對話嗎？</summary>
-          <p>不會。它讀取代理先前寫入的任務地圖。新對話的 <code>SessionStart</code> 摘要最多 1,024 個 UTF-8 位元組，另附識別碼和信任提醒。手動呼叫 <code>canvas_brief</code> 則預設最多 1,536 個位元組。</p>
+        <summary>同一個對話怎麼切換多個子題？</summary>
+        <p>代理用 <code>canvas_record</code> 存下原任務的下一步，另開一張獨立或有上層的圖。用 <code>canvas_focus</code> 回去時，能看到原本的進度、阻礙與需要重查的項目。</p>
+      </details>
+      <details>
+        <summary>多位代理可以同時工作嗎？</summary>
+        <p>同一個本機空間可以分開處理子題，透過 <code>canvas_submit</code> 提交結果，讓主圖用 <code>canvas_review</code> 逐項決定。換到不同環境時，先用 <code>canvas_handoff</code> 預覽要帶走的文字，再由持有人決定如何交付。</p>
+      </details>
+      <details>
+        <summary>Context Canvas 會把整段聊天放進下一個對話嗎？</summary>
+          <p>不會。它讀取代理先前寫入的任務地圖。傳統地圖啟用專案預覽時， <code>SessionStart</code> 摘要最多 1,024 個 UTF-8 位元組，另附識別碼和信任提醒。手動呼叫 <code>canvas_brief</code> 則預設最多 1,536 個位元組。</p>
         </details>
         <details>
           <summary>同事下載了專案，也會收到我的任務嗎？</summary>
@@ -172,19 +180,19 @@ codex plugin list</code></pre>
         </details>
         <details>
           <summary>想換題目，怎麼暫停或解除接續？</summary>
-          <p><code>project-skip</code> 捨棄這個對話的待接續預覽。<code>project-unlink</code> 移除本機登錄，原始地圖和專案檔案都會保留。<a href="https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/blob/context-canvas-codex-v0.8.0/plugins/context-canvas-codex/docs/AGENT_PROTOCOL.md#resolve-ambiguity-skip-or-disable">查看完整指令</a>。</p>
+          <p><code>project-skip</code> 捨棄這個對話的待接續預覽。<code>project-unlink</code> 移除本機登錄，原始地圖和專案檔案都會保留。<a href="https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/blob/main/plugins/context-canvas-codex/docs/AGENT_PROTOCOL.md#resolve-ambiguity-skip-or-disable">查看完整指令</a>。</p>
         </details>
         <details>
           <summary>代理怎麼找到原來的證據？</summary>
-          <p>代理可從單筆節點查到來源指標和 SHA-256，再回到來源核對。明確保存的文字參考和一次性工具快照分開存放，本文不會自動出現在摘要裡。<a href="https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/blob/context-canvas-codex-v0.8.0/plugins/context-canvas-codex/SECURITY.md">查看保存與遮蔽限制</a>。</p>
+          <p>代理可從單筆節點查到來源指標和 SHA-256，再回到來源核對。明確保存的文字參考和一次性工具快照分開存放，本文不會自動出現在摘要裡。<a href="https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/blob/main/plugins/context-canvas-codex/SECURITY.md">查看保存與遮蔽限制</a>。</p>
         </details>
       </div>
     </section>
   </main>
   <footer class="wrap">
-    <p>Context Canvas 0.8.0 · <a href="../">ChatGPT Codex App Plus</a><br>由 phenomenoner 維護的獨立社群專案。</p>
-    <a href="https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/blob/context-canvas-codex-v0.8.0/plugins/context-canvas-codex/docs/AGENT_PROTOCOL.md">代理協定</a>
-    <a href="https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/blob/context-canvas-codex-v0.8.0/LICENSE">MIT License</a>
+    <p>Context Canvas 0.9.0 · <a href="../">ChatGPT Codex App Plus</a><br>由 phenomenoner 維護的獨立社群專案。</p>
+    <a href="https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/blob/main/plugins/context-canvas-codex/docs/AGENT_PROTOCOL.md">代理協定</a>
+    <a href="https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/blob/main/LICENSE">MIT License</a>
   </footer>
 </body>
 </html>

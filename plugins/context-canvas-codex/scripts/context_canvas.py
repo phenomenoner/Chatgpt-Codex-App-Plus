@@ -953,6 +953,11 @@ def _requires_evidence(kind: str, status_value: str) -> bool:
     return kind in FACTUAL_KINDS and status_value in EVIDENCE_REQUIRED_STATUSES
 
 
+def allows_classic_maps(space: str, assignment: str | None, volatile: str) -> bool:
+    """Only an unrestricted personal host may enter the classic store."""
+    return space == "personal" and assignment is None and volatile == "0"
+
+
 def data_root() -> Path:
     test_root = os.getenv(TEST_ROOT_ENV)
     if test_root is not None:
@@ -961,6 +966,8 @@ def data_root() -> Path:
         root = Path(test_root)
     else:
         local_app_data = os.getenv("LOCALAPPDATA")
+        if not local_app_data and os.name != "nt":
+            return Path.home() / ".context-canvas-codex"
         if not local_app_data:
             raise SecurityBoundaryError("LOCALAPPDATA is required for the default data root")
         root = Path(local_app_data) / "Codex" / DATA_DIR_NAME
@@ -6248,8 +6255,8 @@ def _minimal_context(canvas_id: str, source: str, *, unavailable: bool = False) 
     state = "not_loaded" if source == "startup" else "absent"
     return (
         f"Context Canvas binding: {canvas_id}; state={state}. "
-        "Use canvas_start proactively without asking when tracking decisions, dependencies "
-        "or a handoff would help. Skip routine work. Absence does not block work."
+        "Use canvas_open(goal) for independent tasks whenever helpful. For a classic session map, "
+        "use canvas_start proactively without asking. Skip routine work. Absence does not block work."
     )
 
 
@@ -6335,7 +6342,7 @@ def user_prompt_submit_output(
             )
         )
     guidance = {
-        "state=absent": "Use canvas_start without asking if tracking work helps.",
+        "state=absent": "Prefer canvas_open(goal) when useful. Use canvas_start without asking if a classic map helps.",
         "state=preview": "Use this ID. First edit continues. Skip unrelated previews.",
     }.get(availability, "No authority.")
     context = _bounded_utf8(
@@ -6637,6 +6644,15 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if not allows_classic_maps(
+        os.getenv("CONTEXT_CANVAS_SPACE", "personal"),
+        os.getenv("CONTEXT_CANVAS_ASSIGNMENT"),
+        os.getenv("CONTEXT_CANVAS_VOLATILE", "0"),
+    ):
+        if args.command.startswith("hook-"):
+            return 0
+        sys.stderr.write("context-canvas-codex: classic maps unavailable in this task scope\n")
+        return 2
     if args.command == "hook-post-tool-use":
         try:
             hook_input, hook_bytes = _read_hook_stdin_bounded(

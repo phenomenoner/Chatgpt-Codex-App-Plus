@@ -4,7 +4,7 @@ ChatGPT Codex App Plus is a community toolkit for people who build with Codex Ap
 
 ## Why keep a task map?
 
-A new agent can pick up a failing check, see which change depends on it and open the exact evidence pointer. It can compare revisions, carry open work to a new conversation and recognize a question that a previous agent already raised.
+An agent can open a task in the middle of a conversation without a hook. It can park a failing check, try two fixes separately and return to the original goal. Another session can read a selected handoff. A parent agent can review a child’s evidence, return an incomplete proposal or adopt the result. [Explore independent tasks](plugins/context-canvas-codex/docs/TASKS.md).
 
 Automatic handoff is off until a project owner registers a reference locally. The first successful node edit creates a successor. A marker committed to Git carries a short name. Each developer decides which local task to associate with that name.
 

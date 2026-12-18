@@ -1,24 +1,30 @@
 # Context Canvas for Codex
 
-**Start the next session with the work that still matters.** Context Canvas 0.8 is a local task memory plugin for AI agents in Codex App and CLI. A new session in an enabled project can preview the last active map, expand just one node and continue on its first edit.
+**Pick up any task, even in the middle of a conversation.** Context Canvas 0.9 lets a Codex agent start a local task from a goal, park a detour, resume an exact revision and review another agent’s result. Independent tasks work without hooks, a project marker or a pre-existing ID.
 
 [![A red thread from a stack of historical records to one handoff card](https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/releases/download/context-canvas-codex-v0.8.0/context-canvas-handoff.png)](https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-canvas/)
 
-[Enable a project](docs/AGENT_PROTOCOL.md#enable-a-project) · [Packet format](docs/AGENT_PROTOCOL.md#decode-a-packet) · [Measure context size](https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-canvas/#measure) · [Release](https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/releases/tag/context-canvas-codex-v0.8.0)
+[Task guide](docs/TASKS.md) · [Optional project previews](docs/AGENT_PROTOCOL.md#enable-a-project) · [Classic packet format](docs/AGENT_PROTOCOL.md#decode-a-packet) · [Measure context size](https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-canvas/#measure)
 
 ## Try it
 
 The agent can start a local map without waiting for a request when decisions, dependencies or checks would be useful later. Routine tasks can skip it. Hooks never classify prompts or create empty maps. Automatic history is a separate opt-in per project.
 
-Install the plugin with Codex CLI and Python 3.11 or later. Use a fresh marketplace registration for these commands.
+Use Codex with plugin and MCP support and Python 3.11 or later with the standard `sqlite3` module. For a new marketplace registration use the current main branch. If this marketplace is already configured, check its source and revision before updating.
 
 ```powershell
-codex plugin marketplace add phenomenoner/Chatgpt-Codex-App-Plus --ref context-canvas-codex-v0.8.0
+codex plugin marketplace add phenomenoner/Chatgpt-Codex-App-Plus --ref main
 codex plugin add context-canvas-codex@codex-app-plus
 codex plugin list
 ```
 
-1. Review `/hooks` and start a new session. With a trusted binding, ask Codex to save a goal, an unresolved dependency and the next check in a task map.
+1. In a fresh conversation check that `canvas_open` is available. Call it with a goal such as `{"goal":"Find the first failing import"}`. Retain the returned `task_id` and `rev`.
+2. Use `canvas_record` for a meaningful finding and next step. Call `canvas_focus` with that task ID to return after an interruption. A separate goal can have its own ID, even within this conversation.
+3. For another agent, open a child and inspect the results in the parent’s inbox. For a different profile, preview `canvas_handoff` and share only the fields you approve. See [worked examples](docs/TASKS.md) for the revision checks and limits.
+
+### Optional project preview for classic maps
+
+1. Review `/hooks` and start a new session. With a trusted binding, ask Codex to save a goal, an unresolved dependency and the next check on a classic map.
 2. [Register the active map](docs/AGENT_PROTOCOL.md#enable-a-project) at the project root. A private registration pairs a stable name in `.context-canvas` or a Markdown file with the active map. Cloning a repository does not enable handoff.
 3. Start a fresh session at the same root. Look for `mode="preview"`. Inspect one row with `canvas_read` or use the packet directly. The first successful node edit creates a successor. The predecessor remains available.
 
@@ -26,7 +32,7 @@ codex plugin list
 
 ## How it works
 
-The plugin keeps four concerns separate.
+Independent tasks use a separate local store. The classic map adapter keeps four concerns separate.
 
 - hook-derived execution identity for the current Codex session;
 - an optional, explicitly continuable session map for goals, decisions, progress, dependencies, blockers, findings, and next steps;
@@ -43,11 +49,14 @@ The adapter follows the factual-node to evidence-ref invariant from [`phenomenon
 
 | Capability | Codex adaptation |
 |---|---|
+| Start or return to any task | `canvas_open` issues an ID. `canvas_focus` retrieves one task, a history page or a chosen list. |
+| Keep work separate | `canvas_record` checks the revision, tracks dependencies and records when results need another check. |
+| Transfer or review work | `canvas_handoff` previews a portable summary. `canvas_submit` proposes a child result. `canvas_review` records a parent decision. |
 | Resume with a small packet | `canvas_brief` returns prioritized rows, unresolved prerequisites and a revision. Use `since` for changes and `canvas_read(node=n)` to expand one row. |
 | Automatic project handoff | Register a local reference. Only a single match can preview. Recheck the parent on first write and advance the project without replacing the source. |
-| Bind, discover, and continue | Only a trusted hook supplies the current ID. `canvas_list(compact=true)` returns candidates and revisions. `canvas_continue` copies the selected active map by default. Optional `carry="open"` requires its exact revision and retains a dependency-complete subset. |
+| Continue a classic map | Only a trusted hook supplies the current classic ID. `canvas_list(compact=true)` returns candidates and revisions. `canvas_continue` copies the selected active map by default. Optional `carry="open"` requires its exact revision and retains a dependency-complete subset. |
 | Reflect on a changed observation | `canvas_reflect` is advisory. Only an explicit note, existing active map and matching revision can record a proposal. |
-| Value-triggered initialization | Call `canvas_start` only when a task map or long-context offload would materially help. Hooks supply trusted transport identity; they never decide that a map is required. |
+| Classic map initialization | Call `canvas_start` only when a classic map or long-context offload would materially help. Hooks supply trusted transport identity; they never decide that a map is required. |
 | Non-destructive reopen | Repeating `canvas_start` never overwrites an existing ID. A rephrased goal, cwd, or title returns reviewable conflicts instead of a blocking security error. |
 | Objective versus blocker state | The durable objective is `active`, `completed`, or `abandoned`. Open problems are blocker nodes; a goal cannot be marked `blocked`. Legacy blocked goals restore as active objectives. |
 | Evidence-backed semantic nodes | Terminal factual nodes require pointer plus SHA-256 evidence. A `snapshot://sha256/<digest>` pointer is verified and durably pinned before the node commit. |
@@ -66,13 +75,13 @@ Context Canvas calls do not recursively archive their own response bodies. Their
 
 ## State layout and identity
 
-The default data root is:
+When `LOCALAPPDATA` is available, the default data root is the following directory. Other systems use `~/.context-canvas-codex`.
 
 ```text
 %LOCALAPPDATA%\Codex\context-canvas-codex
 ```
 
-Semantic canvases remain in `cc-*` directories. References, one-shot capture requests, and snapshots are physically and logically separate:
+Independent tasks use `_tasks/<space-digest>.sqlite3`. In-memory tasks last for one MCP process. See [storage and retry boundaries](docs/TASKS.md#storage-and-retry-boundaries) before sharing a profile. Classic semantic canvases remain in `cc-*` directories. References, one-shot capture requests and snapshots have separate paths.
 
 ```text
 _project-links.json    (only after explicit project registration)
@@ -189,6 +198,6 @@ See [SECURITY.md](SECURITY.md) and [docs/SNAPSHOT_STORE_DESIGN.md](docs/SNAPSHOT
 
 ## Activation and retirement
 
-Installation and catalog state do not prove a running task loaded the hooks. Current Codex App builds require manual approval of newly installed hook definitions, so if the opaque ID or turn binding is missing, inspect `/hooks` and check the Context Canvas approval/trust state before reinstalling the hook or restarting the computer. Missing identity is a Canvas capability gap, not a blocker for the underlying work. For an end-to-end capture check in a fresh task, require a new opaque ID from `SessionStart`, arm one harmless exact tool call, then verify the new manifest.
+Verify independent tasks in a fresh conversation with `canvas_open` followed by `canvas_focus`. If a classic session map is needed, inspect `/hooks` and check the Context Canvas trust state. Some Codex hosts require manual review after installation or an update. For an end-to-end capture check, obtain a new opaque ID from `SessionStart`, arm one harmless exact tool call and verify the new manifest. Capture remains off by default.
 
 To retire a project link, use `project-unlink` first. For the compatibility adapter, run `python -I scripts/install_context_canvas_hook.py uninstall` to remove only managed user-hook groups whose ownership is witnessed by the canonical manifest or exact current adapter, and to recoverably retire owned files. Disable the MCP server and skill before archiving the plugin and its data root. External evidence targets remain outside Canvas ownership and are never deleted by these commands.

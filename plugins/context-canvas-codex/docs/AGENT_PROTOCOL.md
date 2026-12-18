@@ -1,9 +1,9 @@
 # Context Canvas agent protocol
 
-This guide covers Context Canvas 0.8. Check the server's advertised tools before
-using a feature. An older installation can still read the same v3 map using
-`canvas_read` and the existing CLI. The adapter remains a single Python file,
-with a local stdio MCP server and no new runtime dependencies.
+For a new task at any point, start with [independent tasks](TASKS.md). Version 0.9 adds
+`canvas_open` and five related operations that work even with no hook binding.
+The rest of this guide describes the existing v3 classic map and its optional hooks.
+Check the tools advertised by your server before choosing a route.
 
 ## Decide when to use a map
 

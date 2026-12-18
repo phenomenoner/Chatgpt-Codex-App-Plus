@@ -3,37 +3,44 @@
 
 [繁體中文](README.md) · [English](README.en.md) · [專案介紹](ABOUT.md) · [安全界線](SECURITY.md) · [MIT](LICENSE)
 
-**讓下一個 Codex 對話知道工作停在哪裡。** Context Canvas 是給 AI 代理用的本機記憶外掛。專案啟用後，新對話會讀到一份精簡的任務摘要。代理看到目標、卡住的原因和下一步，需要證據時再展開單筆紀錄。
+**工作做到一半，隨時能開一張任務圖。** Context Canvas 0.9 讓 Codex 代理用一句目標開始，在同一個對話切換多個子任務，也能把一份摘要交給下個對話，或讓多位代理分頭查證、交回結果。開新任務不需要 Hook、專案設定或現成識別碼。
 
 [![一疊深藍資料頁，紅線連到一張留下下一步的卡片](https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/releases/download/context-canvas-codex-v0.8.0/context-canvas-handoff.png)](https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-canvas/)
 
-[安裝 Context Canvas](#安裝-context-canvas) · [看交接範例](https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-canvas/) · [代理協定](plugins/context-canvas-codex/docs/AGENT_PROTOCOL.md) · [下載 0.8.0](https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/releases/tag/context-canvas-codex-v0.8.0)
+[安裝 Context Canvas](#安裝-context-canvas) · [看交接範例](https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-canvas/) · [代理協定](plugins/context-canvas-codex/docs/AGENT_PROTOCOL.md) · [開圖與協作](plugins/context-canvas-codex/docs/TASKS.md)
 
-## 新對話會拿到什麼？
+## 工作做到一半，被另一件事打斷怎麼辦？
 
 **不必特別點名外掛。** 每個新任務都由代理判斷。多步驟工作、相依關係與驗證結果值得保留時，代理可主動建圖。簡單問答通常直接完成。這項判斷與跨對話讀取歷史分開。
 
-假設上一個對話正在修訂單回報順序。測試已通過，但真實回報仍可能晚到。下一個代理需要先知道「哪個假設還沒被驗證」，才知道該從哪裡接手。
+假設原本在查畫面延遲，途中發現輸入失效，得先處理。代理可以把「哪一組數據可比較、下一個檢查是什麼」留在原圖，另開子題。回來時讀取原圖的停點，兩邊的測試紀錄仍各自獨立。
 
-| 當下需要 | Context Canvas 0.8 怎麼做 |
+| 當下需要 | Context Canvas 0.9 怎麼做 |
 |---|---|
-| 開啟新對話 | 專案只有一個可接續的登錄時，`SessionStart` 預覽最多 1,024 個 UTF-8 位元組的摘要。第一次成功編輯節點，才建立後繼地圖。 |
+| 途中開新工作 | `canvas_open` 只需要目標。`canvas_record` 記下決定、阻礙與下一步。`canvas_focus` 回到指定工作。 |
+| 跨對話接手 | 同一個本機空間可按目標找回，核對後再繼續。跨環境用 `canvas_handoff` 預覽並挑選要交付的內容。 |
+| 多位代理一起查 | 每位代理處理各自的子題。`canvas_submit` 分項提交，主圖用 `canvas_review` 採用、退回、婉拒或撤回。 |
+| 選用舊版專案預覽 | 專案只有一個可接續的登錄時，`SessionStart` 預覽最多 1,024 個 UTF-8 位元組的摘要。第一次成功編輯節點，才建立後繼地圖。 |
 | 找出變更 | `canvas_brief` 以緊湊的 JSON 列出未完成的前置項目。傳入 `since` 比較版本，`canvas_read(node=n)` 只展開一筆。 |
 | 避免反覆試錯 | `canvas_reflect` 依據具體觀察建議繼續、調查或交給負責人。明確要求保存的問題可以跨對話辨認，換對話不會重置已記錄的次數。 |
 
-在附帶的 **128 節點合成案例**裡，完整讀取19,732 個 token，優先摘要為 **433 個 token**。摘要只帶 12 筆，其餘可按需取回。這是同一份任務地圖的兩種讀法，實際對話用量還會受模型、工具與後續讀取影響。[量測方法與原始數字](https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-canvas/#measure)
+在 0.8.0 的傳統地圖 **128 節點合成案例**裡，完整讀取 19,732 個 token，優先摘要為 **433 個 token**。摘要只帶 12 筆，其餘可按需取回。這是同一份任務地圖的兩種讀法，實際對話用量還會受模型、工具與後續讀取影響。[量測方法與原始數字](https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-canvas/#measure)
 
 ## 安裝 Context Canvas
 
-請準備 Codex CLI 和 Python 3.11 以上版本。從新的市集安裝可固定使用這個版本。
+請準備支援外掛和 MCP 的 Codex CLI，以及含 `sqlite3` 的 Python 3.11 以上版本。以下指令從主分支新增市集。若已有同名市集，先核對來源與版本。
 
 ```powershell
-codex plugin marketplace add phenomenoner/Chatgpt-Codex-App-Plus --ref context-canvas-codex-v0.8.0
+codex plugin marketplace add phenomenoner/Chatgpt-Codex-App-Plus --ref main
 codex plugin add context-canvas-codex@codex-app-plus
 codex plugin list
 ```
 
-開啟新對話，用 `/hooks` 檢查外掛。看到可信任的 Canvas 識別碼後，就能先在單一任務使用。**跨對話自動接續預設關閉**，需要逐一啟用專案。同名專案、複製的 README、子目錄和多筆候選都不會自動讀取歷史。
+開啟新對話，確認 `canvas_open` 可用。代理現在可以自行記下有價值的工作。若只想暫存在同一個 MCP 程序，開圖時可指定 `temporary=true`。程序結束後無法找回暫存內容。
+
+### 選用傳統地圖的自動預覽
+
+**跨對話自動讀取歷史預設關閉。** 需要這項功能時才用 `/hooks` 審閱掛鉤，取得目前對話的綁定，並為專案個別啟用。同名專案、複製的 README、子目錄或多筆候選都不會自動選圖。
 
 在已有地圖的對話中，讓代理執行這項操作即可。請把 `queue` 換成團隊看得懂的任務名稱。
 
@@ -47,7 +54,7 @@ codex plugin list
 
 | Component | 解決什麼問題 | 發佈方式 |
 |---|---|---|
-| `context-canvas-codex` | 跨對話接續、按需展開、版本差異與反思紀錄 | 內含外掛、選配 |
+| `context-canvas-codex` | 中途開圖、子任務切換、跨對話交接與多代理分工 | 內含外掛、選配 |
 | `smart-agentic-engineering-toolkit` | 工程 skills，涵蓋規格、實作、審查與驗收；區分模擬、真實事件回放及真實派工證據 | [canonical repo，版本鎖定 pointer](https://github.com/phenomenoner/smart-agentic-engineering-toolkit) |
 | `operate-a2a-superhub` | A2A Superhub 的操作範圍與診斷流程 | 內含、選配 |
 | `baton-fanout-skill` | 評估是否需要分工、選擇適合的代理並劃分檔案修改範圍 | [canonical repo](https://github.com/phenomenoner/baton-fanout-skill) |
@@ -67,7 +74,7 @@ python scripts/public_sync.py validate
 python -B -I plugins/context-canvas-codex/scripts/benchmark_context_canvas.py --agent bytes
 ```
 
-### 掛鉤與舊版相容性
+### 選用傳統地圖的掛鉤與舊版相容性
 
 先確認新對話真的收到了 `SessionStart` 的識別碼。若 `/hooks` 已顯示可執行的外掛掛鉤，請只保留一組。只有主機無法使用外掛內建掛鉤時，才從儲存庫根目錄使用相容安裝器。
 
@@ -76,7 +83,7 @@ python -I plugins/context-canvas-codex/scripts/install_context_canvas_hook.py in
 python -I plugins/context-canvas-codex/scripts/install_context_canvas_hook.py check
 ```
 
-使用 `/hooks` 檢查三項定義與信任狀態。`UserPromptSubmit` 只更新對話識別碼與可用狀態。`PostToolUse` 只有在明確指定工具並預約一次擷取後才會保存內容。沒有識別碼時，原本的工作仍可繼續。[啟用驗證與移除方式](docs/context-canvas-codex.md#install-and-prove-only-the-surface-you-use)
+使用 `/hooks` 檢查三項定義與信任狀態。`UserPromptSubmit` 只更新對話識別碼與可用狀態。`PostToolUse` 只有在明確指定工具並預約一次擷取後才會保存內容。沒有掛鉤識別碼時，仍可用 `canvas_open` 開獨立任務。[啟用驗證與移除方式](docs/context-canvas-codex.md#install-and-prove-only-the-surface-you-use)
 
 ### 選配工程技能
 

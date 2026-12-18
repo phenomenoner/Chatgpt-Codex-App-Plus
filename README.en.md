@@ -2,37 +2,44 @@
 
 [繁體中文](README.md) · [English](README.en.md) · [About](ABOUT.md) · [Security](SECURITY.md) · [MIT](LICENSE)
 
-**Give the next Codex session a place to start.** Context Canvas is a local memory plugin for AI coding agents. Enable it for one project and the next session can see the goal, the blocker and the next step. The agent can then open the exact node it needs.
+**Start a task at any point in the conversation.** Context Canvas 0.9 lets a Codex agent switch between subtasks, hand off a short brief or review results from other agents. A goal is enough to start. There is no hook, project setup or existing ID requirement for an independent task.
 
 [![A red thread connects a stack of navy pages to a single handoff card](https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/releases/download/context-canvas-codex-v0.8.0/context-canvas-handoff.png)](https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-canvas/)
 
-[Install Context Canvas](#install-context-canvas) · [See a handoff](https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-canvas/) · [Agent protocol](plugins/context-canvas-codex/docs/AGENT_PROTOCOL.md) · [Get 0.8.0](https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/releases/tag/context-canvas-codex-v0.8.0)
+[Install Context Canvas](#install-context-canvas) · [See a handoff](https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-canvas/) · [Agent protocol](plugins/context-canvas-codex/docs/AGENT_PROTOCOL.md) · [Tasks and collaboration](plugins/context-canvas-codex/docs/TASKS.md)
 
-## What does a new session get?
+## What happens when a new issue interrupts the task?
 
 **No special prompt required.** The agent can start a local task map on its own when tracking dependencies or verification will help. Simple requests can stay lightweight. Reading another session’s history automatically is a separate project setting.
 
-Suppose the last agent fixed callback ordering. The tests passed, but a late callback still arrived in a real run. The most useful thing to carry forward is the assumption that failed, together with the evidence needed to check it.
+An agent investigating a slow dashboard discovers a broken shortcut. It saves the comparison to run next, opens a separate task and fixes the shortcut. When it returns, the earlier measurements still belong to the original investigation.
 
-| Agent task | How Context Canvas 0.8 helps |
+| Agent task | How Context Canvas 0.9 helps |
 |---|---|
-| Pick up the work | A single eligible registration at an enabled project root gives `SessionStart` a preview of up to 1,024 UTF-8 bytes plus the binding. Only a successful node edit creates a successor. |
+| Interrupt and resume | `canvas_open` takes a goal. `canvas_record` saves decisions and next steps. `canvas_focus` returns to one task. |
+| Hand off | Look up a known goal in the same space or use `canvas_handoff` to preview a summary for another environment. |
+| Collaborate | Give agents separate child tasks. `canvas_submit` proposes a result. The parent can accept, return, decline or withdraw it with `canvas_review`. |
+| Opt into classic project previews | A single eligible registration at an enabled project root gives `SessionStart` a preview of up to 1,024 UTF-8 bytes plus the binding. Only a successful node edit creates a successor. |
 | Find what changed | `canvas_brief` returns compact JSON rows and unmet prerequisites. Pass `since` to compare revisions or `canvas_read(node=n)` to expand one row. |
 | Break a retry loop | `canvas_reflect` suggests whether to proceed, investigate or ask the owner. Explicitly saved questions can be recognized in later sessions. |
 
-In the bundled **128-node synthetic example**, a full read takes 19,732 tokens. The **433-token brief** selects 12 rows and leaves the rest available on demand. These two responses contain different amounts of information. Total usage depends on the model, host and follow-up reads. [Inspect the measurement](https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-canvas/#measure).
+In the 0.8.0 classic map **128-node synthetic example**, a full read takes 19,732 tokens. The **433-token brief** selects 12 rows and leaves the rest available on demand. These two responses contain different amounts of information. Total usage depends on the model, host and follow-up reads. [Inspect the measurement](https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-canvas/#measure).
 
 ## Install Context Canvas
 
-Use Codex CLI and Python 3.11 or later. For a fresh marketplace install run the following commands.
+Use Codex CLI with plugins and MCP, and Python 3.11 or later with `sqlite3`. These commands register a new marketplace from the main branch. Check the source and revision first if that marketplace is already configured.
 
 ```powershell
-codex plugin marketplace add phenomenoner/Chatgpt-Codex-App-Plus --ref context-canvas-codex-v0.8.0
+codex plugin marketplace add phenomenoner/Chatgpt-Codex-App-Plus --ref main
 codex plugin add context-canvas-codex@codex-app-plus
 codex plugin list
 ```
 
-Open a new session and review the plugin in `/hooks`. Once a trusted binding is available, you can use a single task map. **Automatic handoff is off by default.** A copied README, a subdirectory or multiple registrations cannot select a task automatically.
+Open a fresh conversation and check for `canvas_open`. The agent can start a task whenever it helps. Set `temporary=true` for work that should last only for the current MCP process.
+
+### Optional automatic preview for classic maps
+
+**Automatic history is off by default.** For classic project previews, review `/hooks`, obtain a trusted current binding and enable each project separately. A copied README, a similar project name, a subdirectory or multiple eligible maps cannot select a predecessor.
 
 With an active map, try this request in Codex. Choose a short name for the task.
 
@@ -57,7 +64,7 @@ python scripts/public_sync.py validate
 python -B -I plugins/context-canvas-codex/scripts/benchmark_context_canvas.py --agent bytes
 ```
 
-### Check hook delivery
+### Check optional classic hook delivery
 
 Check for an actual `SessionStart` binding in a fresh conversation. Keep one working set of hooks. Only use the compatibility installer below if your host cannot run the bundled hooks.
 
@@ -66,7 +73,7 @@ python -I plugins/context-canvas-codex/scripts/install_context_canvas_hook.py in
 python -I plugins/context-canvas-codex/scripts/install_context_canvas_hook.py check
 ```
 
-Review all three definitions in `/hooks`. `UserPromptSubmit` refreshes the binding and state. `PostToolUse` persists a payload only for an explicitly armed matching tool. Missing Canvas state leaves the underlying task free to continue. [Activation and retirement](docs/context-canvas-codex.md#install-and-prove-only-the-surface-you-use).
+Review all three definitions in `/hooks`. `UserPromptSubmit` refreshes the binding and state. `PostToolUse` persists a payload only for an explicitly armed matching tool. Independent tasks remain available without any hook binding. [Activation and retirement](docs/context-canvas-codex.md#install-and-prove-only-the-surface-you-use).
 
 ### Optional engineering skills
 

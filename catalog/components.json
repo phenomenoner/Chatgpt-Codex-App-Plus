@@ -7,11 +7,11 @@
       "defaultInstall": false,
       "maturity": "beta",
       "requires": [
-        "Codex plugin support",
-        "Codex SessionStart, UserPromptSubmit, and PostToolUse through native plugin hooks or the explicit user-hook adapter",
-        "Python 3.11+ available as python"
+        "Codex plugin and MCP support",
+        "Lifecycle hooks only for classic map bindings, project previews and tool capture",
+        "Python 3.11+ with sqlite3 available as python"
       ],
-      "summary": "Local task memory for Codex agents. Enable per-project previews and continue on first edit. Request a compact brief, one node or a revision delta. Save reflection questions, references and one-shot tool snapshots explicitly."
+      "summary": "Local task maps for Codex agents. Start a task from a goal, switch between subtasks, preview a handoff and review agent proposals. Optional classic maps add automatic project previews, references, reflection and one-shot snapshots."
     },
     {
       "id": "smart-agentic-engineering-toolkit",

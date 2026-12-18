@@ -28,7 +28,7 @@ class PluginMarketplaceContractTests(unittest.TestCase):
         )
         self.assertEqual(manifest["name"], "context-canvas-codex")
         base_version, separator, build_metadata = manifest["version"].partition("+")
-        self.assertEqual(base_version, "0.8.0")
+        self.assertEqual(base_version, "0.9.0")
         self.assertEqual(separator, "+")
         self.assertRegex(
             build_metadata,
@@ -77,6 +77,9 @@ class PluginMarketplaceContractTests(unittest.TestCase):
         self.assertEqual(server["command"], "python")
         self.assertEqual(server["args"], ["-B", "-I", "./scripts/context_canvas_mcp.py"])
         self.assertEqual(server["cwd"], ".")
+        self.assertEqual(set(server["env_vars"]), {
+            "CONTEXT_CANVAS_SPACE", "CONTEXT_CANVAS_ASSIGNMENT", "CONTEXT_CANVAS_VOLATILE"
+        })
 
         hooks = json.loads((plugin_root / "hooks" / "hooks.json").read_text(encoding="utf-8"))
         self.assertEqual(

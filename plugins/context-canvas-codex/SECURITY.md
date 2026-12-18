@@ -1,6 +1,14 @@
 # Security boundaries
 
-## Intended authority
+## Independent tasks
+
+`canvas_open` can create a new task without loading prior history. New tasks use a separate SQLite store under the data root. Use a project-specific `CONTEXT_CANVAS_SPACE` when you need separate lists. Without it, processes using the same local account and data root share a personal space. A different Codex profile alone may still use that root. Treat task names, evidence pointers, summaries and portable packets as private and untrusted. A digest checks for changes to the packet. It cannot authenticate the sender or grant permission to run a command. The handoff tool does not transmit anything.
+
+Task IDs select records. Revisions detect stale edits. An assignment restricts a cooperating MCP process to one child and assignment epoch. Someone with direct access to the account, process environment or underlying files can access that account's data. Use separate OS identities or isolated hosts for mutually untrusted clients and review the selected text before transferring it. Evidence entries store references only. The caller must check the original source, freshness and authority.
+
+Use `temporary=true` on a dedicated MCP process for work that should disappear with it. Process memory, model context, client logs and exported summaries can have separate retention. See [the task guide](docs/TASKS.md) for the precise limits and recovery behavior.
+
+## Intended authority of classic maps
 
 Briefs project untrusted summaries. Their revision identifies map bytes and does not confer authority or prove a live fact. The optional in-memory delta cache holds at most 16 sets of node numbers and binary fingerprints, keyed by canvas ID and full revision. It persists no text and is discarded on restart. Comparing a parent reads its map only on explicit request and requires matching lineage and digest.
 

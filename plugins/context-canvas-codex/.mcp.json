@@ -4,6 +4,11 @@
       "command": "python",
       "args": ["-B", "-I", "./scripts/context_canvas_mcp.py"],
       "cwd": ".",
+      "env_vars": [
+        "CONTEXT_CANVAS_SPACE",
+        "CONTEXT_CANVAS_ASSIGNMENT",
+        "CONTEXT_CANVAS_VOLATILE"
+      ],
       "startup_timeout_sec": 10,
       "tool_timeout_sec": 30
     }

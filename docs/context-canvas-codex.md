@@ -1,8 +1,9 @@
 # Context Canvas for Codex App and CLI
 
-`context-canvas-codex` is an optional session-navigation and long-context
-offload layer with a separately bounded reflection companion. Its Canvas core
-keeps four concerns separate:
+Context Canvas 0.9 supports [independent tasks](../plugins/context-canvas-codex/docs/TASKS.md) and classic maps.
+Start an independent task with `canvas_open(goal=...)` at any point. Return by ID with `canvas_focus`, update a known revision with `canvas_record`, preview a handoff with `canvas_handoff` or use `canvas_submit` and `canvas_review` for child results. A fresh task needs no hook. Explicitly choose any history you want to carry forward.
+
+The classic adapter keeps four concerns separate.
 
 1. a hook-derived opaque binding for the current Codex session;
 2. a bounded task map for goals, decisions, progress, dependencies, blockers,
@@ -44,8 +45,9 @@ The [measurement](https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-
 
 | Concern | Codex behavior |
 |---|---|
-| Task binding | SHA-256 of trusted `SessionStart.session_id` or `UserPromptSubmit.session_id`; a path alone never supplies a binding |
-| Initialization | Explicit `canvas_start` only when navigation or context offload has a concrete benefit; no duration trigger |
+| Independent task | Service-issued task ID and revision. Multiple tasks can coexist in a single conversation. |
+| Classic map binding | SHA-256 of trusted `SessionStart.session_id` or `UserPromptSubmit.session_id`; a path alone never supplies a binding |
+| Classic initialization | Explicit `canvas_start` only when navigation or context offload has a concrete benefit; no duration trigger |
 | Session map | Canvas JSON v3 with objective state, lineage compatibility, dependency edges, bounded search, Mermaid, and closeout |
 | Long-context offload | `reference_put`, digest-bound `reference_search`, explicit `reference_preview`, bounded `reference_read`, and `reference_delete` over policy-redacted UTF-8 text |
 | Historical capture | `snapshot_capture_next` arms one expiring request; a matching non-Canvas callback consumes it once; capture is otherwise off |
@@ -80,16 +82,17 @@ flowchart LR
     MCP -->|"bounded explicit read"| SNAP
 ```
 
-The binding is transport provenance for Canvas actions. Hooks do not decide
+The binding is transport provenance for classic map actions. Hooks do not decide
 whether a map or capture is required, and their failure cannot grant or remove
 authority over the underlying task.
 
 ## State and lifecycle
 
-The default data root is `%LOCALAPPDATA%\Codex\context-canvas-codex`:
+With `LOCALAPPDATA` set, the default data root is `%LOCALAPPDATA%\Codex\context-canvas-codex`. Otherwise Unix hosts use `~/.context-canvas-codex`.
 
 ```text
 context-canvas-codex/
+├── _tasks/<digest>.sqlite3 (independent tasks in one local space)
 ├── cc-<opaque-id>/
 │   ├── canvas.json
 │   └── closeout.md
@@ -107,7 +110,8 @@ context-canvas-codex/
     └── gc/current.json
 ```
 
-- Create: `canvas_start`, `reference_put`, or `snapshot_capture_next` is an
+- Independent tasks start with `canvas_open`. Only explicitly selected handoffs cross spaces.
+- On a classic map, `canvas_start`, `reference_put` or `snapshot_capture_next` is an
   explicit product action.
 - Restore/read: hooks inject only bounded map state; references and snapshots
   require explicit bounded reads.
@@ -189,8 +193,9 @@ the new one-shot hook path does not create them.
 
 ## MCP and CLI surfaces
 
-The local stdio MCP server exposes:
+The default owner can use these local stdio MCP tools. A dedicated space or assignment narrows the available operations.
 
+- `canvas_open`, `canvas_focus`, `canvas_record`, `canvas_handoff`, `canvas_submit` and `canvas_review` (also available in [the task CLI](../plugins/context-canvas-codex/docs/TASKS.md#command-line))
 - `canvas_brief`, `canvas_reflect`, `canvas_start`, `canvas_continue`, `canvas_list`, `canvas_upsert_node`,
   `canvas_set_status`, `canvas_read`, `canvas_search`, `canvas_closeout`;
 - `reference_put`, `reference_read`, `reference_search`, `reference_preview`,
@@ -220,15 +225,15 @@ as the CLI invocation.
 
 ## Install and prove only the surface you use
 
-Install the 0.8.0 release in a fresh marketplace. Confirm that the host offers `canvas_brief` and `canvas_reflect` before using them.
+Install from the main branch in a fresh marketplace with Python 3.11+ and `sqlite3`. Check that `canvas_open` and `canvas_focus` are advertised. The classic adapter also offers `canvas_brief` and `canvas_reflect`.
 
 ```powershell
-codex plugin marketplace add phenomenoner/Chatgpt-Codex-App-Plus --ref context-canvas-codex-v0.8.0
+codex plugin marketplace add phenomenoner/Chatgpt-Codex-App-Plus --ref main
 codex plugin add context-canvas-codex@codex-app-plus
 codex plugin list
 ```
 
-Plugin discovery does not prove hook execution. Review `SessionStart`,
+For optional classic map integration, check hook execution separately. Review `SessionStart`,
 `UserPromptSubmit`, and `PostToolUse` in `/hooks`; current Codex App builds may
 require manual approval after first installation. If a compatibility user hook
 is needed, install it explicitly from the repository root:
@@ -260,8 +265,8 @@ also compatibility-only state: it never captures and can only be cancelled,
 replaced by one exact request, or removed on expiry. Other malformed request
 state is preserved and rejected.
 
-A missing binding means Canvas actions are unavailable, not that the task is
-blocked. To prove capture, open a fresh task, obtain its hook-derived ID, arm one
+If a classic binding is missing, an independent task can still use `canvas_open`.
+To prove capture, open a fresh task, obtain its hook-derived ID, arm one
 exact harmless call, and inspect that call's manifest and bounded readback. This
 proves only the observed hook/tool path.
 
