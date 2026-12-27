@@ -2,7 +2,9 @@
 
 For a new task at any point, start with [independent tasks](TASKS.md). Version 0.9 adds
 `canvas_open` and five related operations that work even with no hook binding.
-The rest of this guide describes the existing v3 classic map and its optional hooks.
+Version 0.10 adds [checks for outstanding commitments](TASKS.md#check-commitments-while-working).
+Track the original targets as work progresses. An optional in-turn reminder
+requires a trusted plugin hook. The rest of this guide covers classic maps.
 Check the tools advertised by your server before choosing a route.
 
 ## Decide when to use a map

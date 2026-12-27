@@ -94,7 +94,7 @@ Explicit managed references have a separate lifecycle: `reference_put` sanitizes
 
 ## Interfaces
 
-The hidden `hook-post-tool-use` command first checks for an explicit capture request. With no request it stores nothing; with a match it consumes the request and captures one observation without adding model context. Capture errors are fail-open for the completed tool call and emit bounded diagnostics without echoing payload content.
+The `hook-post-tool-use` command checks for an explicit snapshot request. A match consumes the request and saves one observation without adding model context. Otherwise it stores no snapshot. The bundled plugin can separately send an [optional progress reminder](TASKS.md#optional-in-turn-reminder) for a watched task. Capture errors are fail-open for the completed tool call and emit bounded diagnostics without echoing payload content.
 
 Operator interfaces provide:
 

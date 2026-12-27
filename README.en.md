@@ -2,7 +2,7 @@
 
 [繁體中文](README.md) · [English](README.en.md) · [About](ABOUT.md) · [Security](SECURITY.md) · [MIT](LICENSE)
 
-**Start a task at any point in the conversation.** Context Canvas 0.9 lets a Codex agent switch between subtasks, hand off a short brief or review results from other agents. A goal is enough to start. There is no hook, project setup or existing ID requirement for an independent task.
+**Start a task at any point in the conversation.** Context Canvas 0.10 lets a Codex agent switch between subtasks, hand off a short brief or review results from other agents. A goal is enough to start. There is no hook, project setup or existing ID requirement for an independent task.
 
 [![A red thread connects a stack of navy pages to a single handoff card](https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/releases/download/context-canvas-codex-v0.8.0/context-canvas-handoff.png)](https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-canvas/)
 
@@ -14,9 +14,10 @@
 
 An agent investigating a slow dashboard discovers a broken shortcut. It saves the comparison to run next, opens a separate task and fixes the shortcut. When it returns, the earlier measurements still belong to the original investigation.
 
-| Agent task | How Context Canvas 0.9 helps |
+| Agent task | How Context Canvas 0.10 helps |
 |---|---|
 | Interrupt and resume | `canvas_open` takes a goal. `canvas_record` saves decisions and next steps. `canvas_focus` returns to one task. |
+| Check the original goals | Use `watch` to name the outcomes you owe. As you record progress, `goal_check` shows which targets still need evidence. Side tasks leave those targets intact. |
 | Hand off | Look up a known goal in the same space or use `canvas_handoff` to preview a summary for another environment. |
 | Collaborate | Give agents separate child tasks. `canvas_submit` proposes a result. The parent can accept, return, decline or withdraw it with `canvas_review`. |
 | Opt into classic project previews | A single eligible registration at an enabled project root gives `SessionStart` a preview of up to 1,024 UTF-8 bytes plus the binding. Only a successful node edit creates a successor. |
@@ -73,7 +74,7 @@ python -I plugins/context-canvas-codex/scripts/install_context_canvas_hook.py in
 python -I plugins/context-canvas-codex/scripts/install_context_canvas_hook.py check
 ```
 
-Review all three definitions in `/hooks`. `UserPromptSubmit` refreshes the binding and state. `PostToolUse` persists a payload only for an explicitly armed matching tool. Independent tasks remain available without any hook binding. [Activation and retirement](docs/context-canvas-codex.md#install-and-prove-only-the-surface-you-use).
+Review all three definitions in `/hooks`. `UserPromptSubmit` refreshes the binding and state. Review the plugin’s `PostToolUse` hook for [optional in-turn reminders](plugins/context-canvas-codex/docs/TASKS.md#optional-in-turn-reminder). It keeps limited activity metadata for watched tasks. Saving tool content requires a separate, explicit capture request for the matching tool. Independent tasks remain available without any hook binding. [Activation and retirement](docs/context-canvas-codex.md#install-and-prove-only-the-surface-you-use).
 
 ### Optional engineering skills
 

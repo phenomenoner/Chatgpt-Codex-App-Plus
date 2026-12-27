@@ -1,4 +1,6 @@
 import json
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 
@@ -36,6 +38,29 @@ class PluginMarketplaceContractTests(unittest.TestCase):
         )
         self.assertEqual(manifest["mcpServers"], "./.mcp.json")
         self.assertLessEqual(len(manifest["interface"]["defaultPrompt"]), 3)
+
+    def test_canvas_installation_versions_are_consistent(self):
+        root = ROOT / "plugins" / "context-canvas-codex"
+        manifest = json.loads((root / ".codex-plugin/plugin.json").read_text(encoding="utf-8"))
+        version = manifest["version"].split("+", 1)[0]
+        request = {
+            "jsonrpc": "2.0", "id": 1, "method": "initialize",
+            "params": {
+                "protocolVersion": "2025-06-18",
+                "capabilities": {},
+                "clientInfo": {"name": "version-check", "version": "1"},
+            },
+        }
+        result = subprocess.run(
+            [sys.executable, "-IB", str(root / "scripts/context_canvas_mcp.py")],
+            input=json.dumps(request) + "\n", text=True, capture_output=True, check=True,
+        )
+        self.assertEqual(json.loads(result.stdout)["result"]["serverInfo"]["version"], version)
+        skill = (root / "skills/context-canvas-checkpoint/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn(f'  version: "{version}"', skill.split("---", 2)[1].splitlines())
+        page = (ROOT / "pages/context-canvas/index.html").read_text(encoding="utf-8")
+        self.assertIn(f'"softwareVersion": "{version}"', page)
+        self.assertIn(f"安裝 {version}", page)
 
     def test_context_canvas_reflection_skill_stays_bounded_and_advisory(self):
         skill_root = (

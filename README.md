@@ -3,7 +3,7 @@
 
 [繁體中文](README.md) · [English](README.en.md) · [專案介紹](ABOUT.md) · [安全界線](SECURITY.md) · [MIT](LICENSE)
 
-**工作做到一半，隨時能開一張任務圖。** Context Canvas 0.9 讓 Codex 代理用一句目標開始，在同一個對話切換多個子任務，也能把一份摘要交給下個對話，或讓多位代理分頭查證、交回結果。開新任務不需要 Hook、專案設定或現成識別碼。
+**工作做到一半，隨時能開一張任務圖。** Context Canvas 0.10 讓 Codex 代理用一句目標開始，在同一個對話切換多個子任務，也能把一份摘要交給下個對話，或讓多位代理分頭查證、交回結果。開新任務不需要 Hook、專案設定或現成識別碼。
 
 [![一疊深藍資料頁，紅線連到一張留下下一步的卡片](https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/releases/download/context-canvas-codex-v0.8.0/context-canvas-handoff.png)](https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-canvas/)
 
@@ -15,9 +15,10 @@
 
 假設原本在查畫面延遲，途中發現輸入失效，得先處理。代理可以把「哪一組數據可比較、下一個檢查是什麼」留在原圖，另開子題。回來時讀取原圖的停點，兩邊的測試紀錄仍各自獨立。
 
-| 當下需要 | Context Canvas 0.9 怎麼做 |
+| 當下需要 | Context Canvas 0.10 怎麼做 |
 |---|---|
 | 途中開新工作 | `canvas_open` 只需要目標。`canvas_record` 記下決定、阻礙與下一步。`canvas_focus` 回到指定工作。 |
+| 核對原本答應的事 | 用 `watch` 列出要驗收的目標。每次記錄進度時，`goal_check` 會指出還缺哪一項證據。另開支線不會改寫目標。 |
 | 跨對話接手 | 同一個本機空間可按目標找回，核對後再繼續。跨環境用 `canvas_handoff` 預覽並挑選要交付的內容。 |
 | 多位代理一起查 | 每位代理處理各自的子題。`canvas_submit` 分項提交，主圖用 `canvas_review` 採用、退回、婉拒或撤回。 |
 | 選用舊版專案預覽 | 專案只有一個可接續的登錄時，`SessionStart` 預覽最多 1,024 個 UTF-8 位元組的摘要。第一次成功編輯節點，才建立後繼地圖。 |
@@ -83,7 +84,7 @@ python -I plugins/context-canvas-codex/scripts/install_context_canvas_hook.py in
 python -I plugins/context-canvas-codex/scripts/install_context_canvas_hook.py check
 ```
 
-使用 `/hooks` 檢查三項定義與信任狀態。`UserPromptSubmit` 只更新對話識別碼與可用狀態。`PostToolUse` 只有在明確指定工具並預約一次擷取後才會保存內容。沒有掛鉤識別碼時，仍可用 `canvas_open` 開獨立任務。[啟用驗證與移除方式](docs/context-canvas-codex.md#install-and-prove-only-the-surface-you-use)
+使用 `/hooks` 檢查三項定義與信任狀態。`UserPromptSubmit` 只更新對話識別碼與可用狀態。若要在同一回合收到[進度提醒](plugins/context-canvas-codex/docs/TASKS.md#optional-in-turn-reminder)，請審閱外掛的 `PostToolUse`。提醒只保留有限的活動資訊。工具內容須另行指定工具並預約一次擷取，才會保存。沒有掛鉤識別碼時，仍可用 `canvas_open` 開獨立任務。[啟用驗證與移除方式](docs/context-canvas-codex.md#install-and-prove-only-the-surface-you-use)
 
 ### 選配工程技能
 

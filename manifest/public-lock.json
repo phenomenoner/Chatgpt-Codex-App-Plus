@@ -4,7 +4,7 @@
       "bytes": 1642,
       "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/.codex-plugin/plugin.json",
-      "sha256": "265c8a9bef17d6dc7240bb0945ab8726bfbe791d40434ff4cecc4dd902463922"
+      "sha256": "402efd8f32936e03b50fdbeae4d90e63bb1b2c8614d60ec098911da805378984"
     },
     {
       "bytes": 358,
@@ -37,16 +37,16 @@
       "sha256": "0ff0e0246b67eca767c694a63504cedc07338f5afb0271c985220125f910bc8d"
     },
     {
-      "bytes": 17115,
+      "bytes": 17280,
       "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/docs/AGENT_PROTOCOL.md",
-      "sha256": "1e127069a4f0c54cfd913ecce8a67bfc1e8462e32488cace92ee0e303b7915c1"
+      "sha256": "331a49a9fa6033e95252382a73543a480cd0ec44a887b88bc2e35998d9023c1f"
     },
     {
-      "bytes": 13684,
+      "bytes": 13786,
       "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/docs/SNAPSHOT_STORE_DESIGN.md",
-      "sha256": "bc7a162f81206c5d29ec776d78ee5e7a078156d40e00bec95cb96d360646a2ae"
+      "sha256": "b01d18cb6425910b556b470b0e598226089e4c7f23ea482bf5f87d3d187abb90"
     },
     {
       "bytes": 15612,
@@ -85,10 +85,10 @@
       "sha256": "862652211b2beebc41b48f51306a523a41b192e9f5e1bbf100fd6dab1756a43d"
     },
     {
-      "bytes": 30984,
+      "bytes": 30985,
       "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/scripts/context_canvas_mcp.py",
-      "sha256": "6a7c2ad6f963dc607991ab7561c2e3d0b6130021d9ee2e0936de223c3e14e1fc"
+      "sha256": "bef0d7c3ffb091aeced7f36bf94abd8426b1b209195dfdf173292e59a715ab7a"
     },
     {
       "bytes": 32019,
@@ -103,16 +103,16 @@
       "sha256": "afe4f3bf3c110288ce70cc9dc3f6132c76e0e7a2e4d38773abcc5ae1fc3369ec"
     },
     {
-      "bytes": 258124,
+      "bytes": 258125,
       "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/scripts/test_context_canvas.py",
-      "sha256": "bb4ee663118f71e436472401ec04dd7e55128984128dd851dba212028779c8e8"
+      "sha256": "4e022b9cff0b1637fb8cc9354118ab70de74c6666ef001a8e64d27b6f0c7b3ac"
     },
     {
-      "bytes": 6888,
+      "bytes": 6889,
       "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/skills/context-canvas-checkpoint/SKILL.md",
-      "sha256": "4dcf1e7eeca4d4906d4af6a1f2e758431c3ce41cb041588136b4bb9a9f1636c9"
+      "sha256": "b20d277484232af88a2aa34180e0060e848073eb0bf731d097177dc160f111a1"
     },
     {
       "bytes": 521,

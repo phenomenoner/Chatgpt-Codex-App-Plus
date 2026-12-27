@@ -2,7 +2,7 @@
 name: context-canvas-checkpoint
 description: Use Context Canvas proactively for task navigation or long-context offload. Open work without hooks, switch between subtasks, resume after interruptions, hand off work and compare agent contributions.
 metadata:
-  version: "0.9.0"
+  version: "0.10.0"
 ---
 
 # Context Canvas

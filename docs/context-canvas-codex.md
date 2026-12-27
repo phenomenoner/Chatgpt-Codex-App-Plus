@@ -1,7 +1,12 @@
 # Context Canvas for Codex App and CLI
 
-Context Canvas 0.9 supports [independent tasks](../plugins/context-canvas-codex/docs/TASKS.md) and classic maps.
+Context Canvas 0.10 supports [independent tasks](../plugins/context-canvas-codex/docs/TASKS.md) and classic maps.
 Start an independent task with `canvas_open(goal=...)` at any point. Return by ID with `canvas_focus`, update a known revision with `canvas_record`, preview a handoff with `canvas_handoff` or use `canvas_submit` and `canvas_review` for child results. A fresh task needs no hook. Explicitly choose any history you want to carry forward.
+
+For a long task, [name the original outcomes](../plugins/context-canvas-codex/docs/TASKS.md#check-commitments-while-working)
+with `watch` at the start or a checkpoint. Record the actual scope of evidence
+in `progress`. Compare the open targets in `goal_check` with the next action.
+A new idea or a successful side task leaves other commitments intact.
 
 The classic adapter keeps four concerns separate.
 
@@ -165,13 +170,19 @@ outcome may still produce one; dispatch or handler failures with no callback are
 unobservable to this adapter. These are host transport limits, not Canvas
 workflow rules.
 
-The Canvas hook stores nothing unless a live capture request matches. The
+With an enabled and trusted plugin hook, a watched task can also receive an
+in-turn reminder. It uses bounded activity metadata for the current turn.
+The reminder asks the agent to check the outstanding goals. It neither
+diagnoses drift nor interrupts exploration. A new turn requires a fresh task
+binding. Progress checks through the task tools work without hooks.
+
+The snapshot feature saves tool content only for a matching live request. The
 request has a bounded TTL and retention value, and every public arming path
 requires a nonempty exact tool name. Omitted, empty, or wildcard scope is
 rejected before mutation; exact mismatch does not consume the request, Canvas
 self-tools are ignored, and one match consumes it under a cross-process lock.
-The hook emits no model-facing output and fails open with respect to the
-completed tool call.
+A snapshot adds no model context. A capture failure leaves the completed
+tool result intact.
 
 A materialized snapshot contains the complete model-facing `tool_input` and
 `tool_response` after the declared sanitization and opaque-media policy. It is
