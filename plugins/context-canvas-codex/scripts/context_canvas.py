@@ -6357,6 +6357,26 @@ def user_prompt_submit_output(
     }
 
 
+def _progress_hook(event: dict[str, Any]) -> dict[str, Any] | None:
+    # Only the bundled plugin contains the task service. A standalone copy
+    # of the legacy hook never needs a marketplace, task store or new imports.
+    import importlib.util
+
+    script = Path(__file__).with_name("canvas_tasks.py")
+    if not (script.parent.parent / ".codex-plugin" / "plugin.json").is_file():
+        return None
+    spec = importlib.util.spec_from_file_location("canvas_hook_tasks", script)
+    if not spec or not spec.loader:
+        return None
+    service = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(service)
+    desk = service.TaskDesk(sys.modules[__name__])
+    try:
+        return service.goals.after_tool(desk, event)
+    finally:
+        desk.close()
+
+
 def _read_hook_stdin_bounded(maximum_bytes: int) -> tuple[dict[str, Any], int]:
     raw = sys.stdin.buffer.read(maximum_bytes + 1)
     if len(raw) > maximum_bytes:
@@ -6654,6 +6674,7 @@ def main(argv: list[str] | None = None) -> int:
         sys.stderr.write("context-canvas-codex: classic maps unavailable in this task scope\n")
         return 2
     if args.command == "hook-post-tool-use":
+        hook_input = None
         try:
             hook_input, hook_bytes = _read_hook_stdin_bounded(
                 _snapshot_hook_input_limit()
@@ -6668,6 +6689,15 @@ def main(argv: list[str] | None = None) -> int:
                 "context-canvas-codex: snapshot capture unavailable "
                 f"({type(exc).__name__})\n"
             )
+        if hook_input is not None:
+            try:
+                reminder = _progress_hook(hook_input)
+                if reminder:
+                    _emit(reminder)
+            except Exception:
+                # A reminder is optional and must never reveal inputs or change
+                # an executed tool result, even if the task store is unavailable.
+                pass
         return 0
     if args.command == "hook-user-prompt-submit":
         try:

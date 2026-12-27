@@ -70,6 +70,191 @@ class TaskTest(unittest.TestCase):
     def rejects(self, detail):
         return self.assertRaisesRegex(core.CanvasError, detail)
 
+    def test_voluntary_targets_survive_side_tasks_and_partial_evidence(self):
+        plain = self.start()
+        self.assertNotIn("goal_check", self.focus(plain))
+        task = self.start(watch=["delivery", "workspace"])
+        child = self.child(task)
+        self.record(child, 1, "complete", evidence=PROOF)
+        self.record(task, 1, "note", summary="Explore another idea")
+        self.assertEqual(self.focus(task)["goal_check"]["open"], ["delivery", "workspace"])
+        mismatch = dict(target="delivery", status="verified", observed="process")
+        r = self.record(task, 2, "verification", evidence=PROOF, progress=mismatch)
+        self.assertEqual(r["goal_check"]["review"], "scope_mismatch")
+        self.assertEqual(r["goal_check"]["open"], ["delivery", "workspace"])
+        retry = self.record(task, 2, "verification", evidence=PROOF, progress=mismatch)
+        self.assertTrue(retry["replayed"])
+        same = {**mismatch, "observed": "delivery"}
+        self.record(task, 3, "verification", evidence=PROOF, progress=same)
+        self.assertEqual(self.focus(task, client=self.client())["goal_check"]["open"], ["workspace"])
+        r = self.record(task, 4, "invalidate", entry_rev=4)
+        self.assertEqual(r["goal_check"]["review"], "recheck_invalidated_result")
+        self.assertIn("delivery", r["goal_check"]["open"])
+        result = self.record(task, 5, "complete", evidence=PROOF)
+        self.assertEqual(result["goal_check"]["review"], "unconfirmed_at_close")
+
+    def test_target_revision_authority_and_hold(self):
+        task = self.start()
+        self.record(task, 1, "checkpoint", watch=["send"])
+        with self.rejects("user"):
+            self.record(task, 2, "decision", progress={"target": "send", "status": "withdrawn"})
+        with self.rejects("explicit|matching"):
+            self.record(task, 2, "verification", evidence=PROOF,
+                        progress={"target": "send", "status": "verified", "user_change": True,
+                                  "observed": "send"})
+        with self.rejects("distinct"):
+            self.record(task, 2, "checkpoint", watch=["send", "other"])
+        self.assertEqual(self.focus(task)["rev"], 2)
+        hold = dict(target="send", status="blocked")
+        self.record(task, 2, "blocker", next_step="wait for access", progress=hold)
+        self.assertEqual(self.focus(task)["goal_check"]["open"], [])
+        self.record(task, 3, "resolve", entry_rev=3)
+        self.assertEqual(self.focus(task)["goal_check"]["open"], ["send"])
+        change = dict(target="send", status="deferred", user_change=True)
+        self.record(task, 4, "decision", next_step="pending owner request", progress=change)
+        self.assertEqual(self.focus(task)["goal_check"]["open"], [])
+        self.record(task, 5, "decision", next_step="recheck", progress={**change, "status": "resumed"})
+        self.assertEqual(self.focus(task)["goal_check"]["open"], ["send"])
+        self.record(task, 6, "decision", progress={**change, "status": "withdrawn"})
+        self.assertNotIn("review", self.record(task, 7, "complete", evidence=PROOF)["goal_check"])
+
+    def test_step_advisory_before_handoff_with_unrelated_success_and_deduplication(self):
+        task = self.start(watch=["delivery", "workspace"])
+        def step(rev, when, status="step"):
+            with patch.object(core, "now_iso", return_value="2030-01-01T" + when + ":00Z"):
+                return self.record(task, rev, "checkpoint", next_step="inspect delivery",
+                                   progress=dict(target="delivery", status=status))["goal_check"]
+        self.assertNotIn("review", step(1, "01:00"))
+        self.assertNotIn("review", step(2, "01:23"))
+        self.record(task, 3, "verification", evidence=PROOF,
+                    progress=dict(target="workspace", status="verified", observed="workspace"))
+        self.assertEqual(step(4, "01:30")["review"], "progress_due")
+        self.assertNotIn("review", step(5, "02:00"))
+        self.assertNotIn("review", step(6, "02:05", "checked"))
+        self.assertNotIn("review", step(7, "02:30"))
+        self.assertNotIn("review", step(8, "02:42"))
+        self.assertEqual(step(9, "03:00")["review"], "progress_due")
+        self.assertEqual(self.focus(task)["state"], "active")
+
+    def test_new_failure_supersedes_an_old_verification_and_workers_cannot_attest(self):
+        task = self.start()
+        child = self.child(task, assignee="worker", watch=["render"])
+        worker = self.client(CONTEXT_CANVAS_ASSIGNMENT=child+"@1")
+        observation = dict(target="render", status="verified", observed="render")
+        with self.rejects("outside this assignment"):
+            self.record(child, 1, "verification", client=worker, evidence=PROOF, progress=observation)
+        self.record(child, 1, "verification", evidence=PROOF, progress=observation)
+        self.assertFalse(self.focus(child)["goal_check"]["open"])
+        r = self.record(child, 2, "verification", evidence=PROOF, progress={**observation, "status": "failed"})
+        self.assertEqual(r["goal_check"]["review"], "failed")
+        self.assertEqual(r["goal_check"]["open"], ["render"])
+
+    @staticmethod
+    def event(name, number, result=None, turn="turn-A"):
+        return {"hook_event_name": "PostToolUse", "session_id": "session-test", "turn_id": turn,
+                "tool_name": name, "tool_use_id": str(number), "tool_input": {"secret": "never save this"},
+                "tool_response": {"isError": False, "structuredContent": result or {"text": "do not retain"}}}
+
+    def test_optional_work_reminder_requires_an_active_binding_and_never_reads_other_content(self):
+        def run(event, stamp):
+            return tasks.goals.after_tool(self.desk, event, now=stamp)
+        self.assertIsNone(run(self.event("Bash", 1), 0))
+        self.assertFalse(self.root.exists())
+        result = self.use("open", goal="Original", watch=["delivery"])
+        tid = result["task_id"]
+        arm = self.event("mcp__context_canvas__canvas_open", 0, result)
+        self.assertIsNone(run(arm, 0))
+        for n in range(4):
+            self.assertIsNone(run(self.event("mcp__drift__explore", n), 2000))
+            self.assertIsNone(run(self.event("Bash", n, turn="turn-B"), 2000))
+            self.assertIsNone(run(self.event("Bash", 1), 2000))
+        self.assertIsNone(run(self.event("apply_patch", 2), 2000))
+        hint = run(self.event("mcp__context_mode__ctx_execute", 3), 2001)
+        self.assertEqual(set(hint), {"hookSpecificOutput"})
+        self.assertIn(tid, hint["hookSpecificOutput"]["additionalContext"])
+        self.assertNotIn("Original", json.dumps(hint))
+        self.assertIsNone(run(self.event("Bash", 4), 4000))
+        self.assertEqual(self.focus(tid)["rev"], 1)
+        for f in self.root.rglob("*.sqlite3"):
+            for data in (b"never save this", b"do not retain", b"session-test", b"turn-A"):
+                self.assertNotIn(data, f.read_bytes())
+
+    def test_hook_process_can_nudge_mid_task_and_stays_silent_on_pause(self):
+        def run(event):
+            p = subprocess.run([sys.executable, "-B", "-I", str(HERE/"context_canvas.py"), "hook-post-tool-use"],
+                               input=json.dumps(event), text=True, capture_output=True, check=True)
+            return json.loads(p.stdout) if p.stdout.strip() else {}
+        task = self.use("open", goal="Keep evidence", watch=["delivery"])
+        self.assertFalse(run(self.event("mcp__context-canvas__canvas_open", "start", task)))
+        with self.desk._transaction(False, True) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM goal_turns").fetchone()[0], 1)
+            db.execute("UPDATE goal_turns SET started=started-1900")
+        for n in [1, 2]:
+            self.assertFalse(run(self.event("Bash", n)))
+        self.assertIn("additionalContext", run(self.event("Bash", 3))["hookSpecificOutput"])
+        self.record(task["task_id"], 1, "pause", next_step="Check tomorrow")
+        with self.desk._transaction(False, True) as db:
+            db.execute("UPDATE goal_turns SET reminded=0")
+        self.assertFalse(run(self.event("Bash", 4)))
+
+    def test_unrelated_watch_cannot_hide_the_first_or_restore_an_invalid_proof(self):
+        first = self.use("open", goal="One", watch=["delivery"])
+        second = self.use("open", goal="Two", watch=["other"])
+        a, b = first["task_id"], second["task_id"]
+        for number, record in enumerate((first, second)):
+            event = self.event("mcp__context_canvas__canvas_open", number, record)
+            self.assertIsNone(tasks.goals.after_tool(self.desk, event, now=0))
+        for n in range(1, 4):
+            out = tasks.goals.after_tool(self.desk, self.event("Bash", n), now=600*n)
+        message = out["hookSpecificOutput"]["additionalContext"]
+        self.assertIn(a, message)
+        self.assertIn(b, message)
+        observation = dict(target="delivery", status="verified", observed="delivery")
+        for rev in [1, 2]:
+            self.record(a, rev, "verification", evidence=PROOF, progress=observation)
+        self.record(a, 3, "invalidate", entry_rev=3)
+        self.assertEqual(self.focus(a)["goal_check"]["open"], ["delivery"])
+        self.record(a, 4, "verification", evidence=PROOF, progress=observation)
+        result = self.record(a, 5, "checkpoint", next_step="rerun relevant check",
+                             progress={"status":"changed", "target":"delivery"})
+        self.assertEqual(result["goal_check"]["review"], "retest_due")
+        self.assertEqual(self.focus(a, view="history")["items"][0]["target_updates"][0]["status"], "changed")
+        preview = self.use("handoff", task_id=a, rev=6)
+        self.assertEqual(preview["goal_check"]["open"], ["delivery"])
+        self.assertNotIn("goal_check", preview["packet"])
+
+    def test_opt_out_errors_empty_events_and_assignment_never_arm(self):
+        task = self.use("open", goal="One", watch=["a"])
+        arm = self.event("mcp__context-canvas__canvas_open", 1, task)
+        other = self.client(CONTEXT_CANVAS_SPACE="another")
+        for desk in [other, self.client(CONTEXT_CANVAS_VOLATILE="1"),
+                     self.client(CONTEXT_CANVAS_ASSIGNMENT=task["task_id"]+"@1")]:
+            self.assertIsNone(tasks.goals.after_tool(desk, arm, now=0))
+        for bad in [dict(arm, hook_event_name="PreToolUse"), dict(arm, turn_id=""),
+                    dict(arm, tool_response={"isError":True, "structuredContent":task}),
+                    dict(arm, tool_response={"structuredContent":dict(task,replayed=True)}),
+                    dict(arm, tool_response={"structuredContent":dict(task,rev=18)})]:
+            self.assertIsNone(tasks.goals.after_tool(self.desk, bad, now=0))
+        with self.desk._transaction(False, False) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM goal_turns").fetchone()[0], 0)
+
+    def test_one_review_until_the_same_target_is_rechecked(self):
+        tid = self.start(watch=["delivery", "other"])
+        advice = []
+        for i in range(10):
+            with patch.object(core, "now_iso", return_value=f"2030-01-01T{i:02}:00:00Z"):
+                r = self.record(tid, i+1, "checkpoint", progress=dict(target="delivery", status="step"))
+                if r["goal_check"].get("review"):
+                    advice.append(i)
+        self.assertEqual(advice, [2])
+        for rev in range(11, 13):
+            with patch.object(core, "now_iso", return_value=f"2030-01-01T{rev:02}:00:00Z"):
+                r = self.record(tid, rev, "checkpoint", progress=dict(target="other", status="step"))
+                self.assertNotIn("review", r["goal_check"])
+        with patch.object(core, "now_iso", return_value="2030-01-01T13:00:00Z"):
+            r = self.record(tid, 13, "checkpoint", progress=dict(target="other", status="step"))
+            self.assertEqual(r["goal_check"]["review"], "progress_due")
+
     def test_no_identity_no_preflight_and_no_empty_map(self):
         status = self.use("focus", view="status")
         self.assertFalse(status["hooks_required"])

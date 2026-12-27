@@ -1,10 +1,12 @@
 # Context Canvas for Codex
 
-**Pick up any task, even in the middle of a conversation.** Context Canvas 0.9 lets a Codex agent start a local task from a goal, park a detour, resume an exact revision and review another agent’s result. Independent tasks work without hooks, a project marker or a pre-existing ID.
+**Pick up any task, even in the middle of a conversation.** Context Canvas 0.10 lets a Codex agent start a local task from a goal, park a detour, resume an exact revision and review another agent’s result. Independent tasks work without hooks, a project marker or a pre-existing ID.
 
 [![A red thread from a stack of historical records to one handoff card](https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/releases/download/context-canvas-codex-v0.8.0/context-canvas-handoff.png)](https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-canvas/)
 
 [Task guide](docs/TASKS.md) · [Optional project previews](docs/AGENT_PROTOCOL.md#enable-a-project) · [Classic packet format](docs/AGENT_PROTOCOL.md#decode-a-packet) · [Measure context size](https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-canvas/#measure)
+
+For a long task, add `watch` to keep the original goals visible as evidence arrives. A partial check or a new idea leaves unrelated commitments open. [See examples and the optional in-turn reminder](docs/TASKS.md#check-commitments-while-working).
 
 ## Try it
 
@@ -159,7 +161,7 @@ The plugin bundles three hooks:
 
 - `SessionStart` restores bounded semantic state;
 - `UserPromptSubmit` refreshes the current opaque ID and objective state without interpreting the prompt or writing a map.
-- `PostToolUse` checks for one explicit, unexpired capture request. Without one it stores nothing; in either case it emits no model-facing output.
+- `PostToolUse` checks for an explicit snapshot request. Separately, a task with `watch` can receive one advisory progress check during a long turn. Neither mechanism can stop an operation.
 
 If the current Codex build does not execute plugin-bundled hooks, install the same audited hook set through the user configuration layer:
 
@@ -172,7 +174,7 @@ The installer migrates only exact manifest-bound v1 SessionStart-only, v2 Sessio
 
 `install`, `check`, and `uninstall` share one Codex-home-scoped exclusive OS lock across the complete adapter, manifest, and hook transition. The stable empty lock file may remain after uninstall so cooperating processes cannot split lock identities; it is host coordination metadata only, not Canvas state, authorization, or a workflow gate. Re-run `install` after each plugin upgrade.
 
-Current Codex invokes `PostToolUse` when a supported handler returns an opted-in post-tool payload. The Canvas hook observes that transport callback but persists it only after `snapshot_capture_next`. A Bash command that exits non-zero can still produce the callback; dispatch or handler failures that produce no callback payload remain absent. This is a host-surface limit, not a Canvas workflow rule. Verify actual coverage in a fresh task after installation; see the [official hook behavior](https://learn.chatgpt.com/docs/hooks#posttooluse).
+Codex invokes `PostToolUse` for supported tool results. A shell command that exits with an error can also produce a callback. Canvas stores a tool snapshot only on explicit request. A watched task uses separate, bounded activity metadata for reminders. Check coverage in a fresh task after installation. See the [official hook behavior](https://learn.chatgpt.com/docs/hooks#posttooluse).
 
 ## Performance probe
 

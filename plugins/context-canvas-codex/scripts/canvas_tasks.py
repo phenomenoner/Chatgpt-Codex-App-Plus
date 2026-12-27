@@ -25,6 +25,12 @@ try:
 except ImportError:
     sqlite3 = None
 
+_GOAL_SPEC = importlib.util.spec_from_file_location("canvas_goals", Path(__file__).with_name("canvas_goals.py"))
+if not _GOAL_SPEC or not _GOAL_SPEC.loader:
+    raise ImportError("goal checks unavailable")
+goals = importlib.util.module_from_spec(_GOAL_SPEC)
+_GOAL_SPEC.loader.exec_module(goals)
+
 VERSION = 1
 APPLICATION = 0x43435431
 PAGE = 8
@@ -87,10 +93,11 @@ TOOLS = [
     tool("canvas_open",
          "Start useful work ANY TIME with just goal. No hook, session ID or existing map needed. "
          "For a child pass parent_id + parent_rev. temporary=true lasts for this MCP process. "
-         "For an explicit handoff use packet. No automatic history search.",
+         "For an explicit handoff use packet. For long work, watch original acceptance targets. "
+         "Optional in-turn reminders require trusted hooks. No automatic history search.",
          {"goal": NOTE, "next_step": SMALL, "limits": SMALL, "parent_id": IDENTIFIER,
           "parent_rev": REV, "return_to": IDENTIFIER, "assignee": SMALL, "request_id": REQUEST,
-          "temporary": {"type": "boolean"}, "packet": PACKET}),
+          "temporary": {"type": "boolean"}, "packet": PACKET, "watch": goals.WATCH}),
     tool("canvas_focus",
          "Resume or switch. Pass task_id, or query for explicit rediscovery within the host's space. "
          "No global current task. Use view=history, children, dependencies, inbox, outbox or status. "
@@ -103,10 +110,12 @@ TOOLS = [
     tool("canvas_record",
          "Record a meaningful change at the current rev. Save next_step before switching. "
          "finding/verification/complete need evidence. Link with related_id + related_rev. "
-         "resolve/invalidate use entry_rev. assign rotates a child assignment.",
+         "resolve/invalidate use entry_rev. assign rotates a child assignment. "
+         "Use progress at milestones, watch to add targets. Exploration is independent.",
          {**TARGET, "kind": {"type": "string", "enum": list(KINDS)}, "summary": NOTE,
           "next_step": SMALL, "evidence": PROOF, "related_id": IDENTIFIER,
-          "related_rev": REV, "entry_rev": REV, "assignee": SMALL},
+          "related_rev": REV, "entry_rev": REV, "assignee": SMALL,
+          "watch": goals.WATCH, "progress": goals.PROGRESS},
          "task_id", "rev", "kind", "summary"),
     tool("canvas_handoff",
          "Preview a portable, untrusted task brief. No raw evidence, permissions, history "
@@ -204,6 +213,11 @@ class TaskDesk:
                         and set(value) <= set(spec["properties"]), f"invalid {field} fields")
             for key, part in value.items():
                 self._validate(spec["properties"][key], part, key)
+        elif kind == "array":
+            self._check(type(value) is list and spec["minItems"] <= len(value) <= spec["maxItems"],
+                        f"invalid {field}")
+            for item in value:
+                self._validate(spec["items"], item, field)
         elif kind == "integer":
             self._check(type(value) is int and spec["minimum"] <= value <= spec["maximum"],
                         f"invalid {field}")
@@ -214,7 +228,7 @@ class TaskDesk:
                         f"invalid {field}")
             if "pattern" in spec:
                 self._check(re.fullmatch(spec["pattern"], value), f"invalid {field}")
-                if field == "request_id":
+                if field in ("request_id", "watch", "observed", "target"):
                     self.core._validated_text(field, value, 64)
             elif "enum" in spec:
                 self._check(value in spec["enum"], f"invalid {field}")
@@ -251,7 +265,7 @@ class TaskDesk:
                         "unknown task format; use a compatible reader without rewriting it")
 
     @contextmanager
-    def _transaction(self, temporary, write):
+    def _transaction(self, temporary, write, *, hook=False):
         db = None
         try:
             if temporary:
@@ -278,9 +292,9 @@ class TaskDesk:
                     candidate = path.with_name(path.name + suffix)
                     if self.core._lexists(candidate):
                         self.core._require_plain_regular_file(candidate)
-                db = sqlite3.connect(path, timeout=5, isolation_level=None)
+                db = sqlite3.connect(path, timeout=0.1 if hook else 5, isolation_level=None)
                 self.core._require_plain_regular_file(path)
-                if os.name != "nt":
+                if os.name != "nt" and not hook:
                     path.chmod(0o600)
             self._configure(db, write or temporary)
             yield db
@@ -307,7 +321,7 @@ class TaskDesk:
         if self.worker is not None:
             assigned, generation = self.worker.split("@")
             self._check(name in WORKER_TOOLS and args.get("task_id", assigned) == assigned
-                        and not ({"query", "temporary", "related_id", "return_to"} & args.keys())
+                        and not ({"query", "temporary", "related_id", "return_to", "watch", "progress"} & args.keys())
                         and args.get("view", "brief") in ("status", "brief", "history", "outbox", "receipt")
                         and args.get("kind", "note") in WORKER_KINDS, "outside this assignment")
             if name == "canvas_focus" and args.get("view") not in ("status", "receipt"):
@@ -361,7 +375,11 @@ class TaskDesk:
                     "notice": "Historical receipt only. Check current state." if hit else
                               "No receipt here. Do not infer an external outcome."}
         if not write:
-            return handler(db, args)
+            result = handler(db, args)
+            if (not self.worker and name == "canvas_focus" and args.get("view", "brief") == "brief"
+                    and args.get("task_id") and result.get("task_id") == args["task_id"]):
+                goals.annotate(db, args, result, self._check)
+            return result
         signature = digest([name, {k: v for k, v in args.items() if k != "request_id"}])
         key = args.get("request_id")
         if not key:
@@ -373,6 +391,8 @@ class TaskDesk:
             return {**json.loads(prior[1]), "replayed": True,
                     "notice": "Historical receipt. Read the current task before editing."}
         result = handler(db, args, temporary) if name == "canvas_open" else handler(db, args)
+        if not self.worker and name in ("canvas_open", "canvas_record"):
+            goals.annotate(db, args, result, self._check)
         result["request_id"] = key
         db.execute("INSERT INTO receipts VALUES(?,?,?,?)",
                    (actor, key, signature, self.core._compact_json(result)))
@@ -517,6 +537,8 @@ class TaskDesk:
             page = self._page(rows, offset)
             for item in page["items"]:
                 item["evidence"] = json.loads(item["evidence"]) if item["evidence"] else None
+            if not self.worker:
+                goals.history(db, tid, page["items"])
             return {**out, **page, "evidence_status": "historical, never dereferenced"}
         if view == "children":
             children = db.execute("""SELECT id AS task_id,goal,state,rev,modified,assignee
@@ -710,9 +732,14 @@ class TaskDesk:
                   "next_step": a.get("next_step") or t["next_step"] or "Recheck state and inputs.",
                   "limits": a.get("limits") or t["limits_text"] or "Historical only. Verify before use."}
         packet["digest"] = digest(packet)
-        return {"packet": packet, "state": t["state"],
-                "requires_revalidation": needs_check,
-                "notice": "Preview only. Inspect for private data. Digest is not authorship or permission."}
+        result = {"packet": packet, "state": t["state"],
+                  "requires_revalidation": needs_check,
+                  "notice": "Preview only. Inspect for private data. Digest is not authorship or permission."}
+        local = {"task_id": t["id"], "rev": t["rev"]}
+        goals.annotate(db, {}, local, self._check)
+        if "goal_check" in local:
+            result["goal_check"] = local["goal_check"]
+        return result
 
     def _submit(self, db, a):
         t = self._task(db, a["task_id"], a["rev"])

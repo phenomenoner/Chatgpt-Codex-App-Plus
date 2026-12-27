@@ -1,10 +1,10 @@
 {
   "files": [
     {
-      "bytes": 1636,
+      "bytes": 1642,
       "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/.codex-plugin/plugin.json",
-      "sha256": "6a77960e4e98b0ca6c7f3bae41293d2edf0f122388f2eae68a4a0551751e4b70"
+      "sha256": "265c8a9bef17d6dc7240bb0945ab8726bfbe791d40434ff4cecc4dd902463922"
     },
     {
       "bytes": 358,
@@ -25,16 +25,16 @@
       "sha256": "14fc5530a71e04722a9e72a9177723fe0443eb3f639f60d36d87cd4a2d4e8ab3"
     },
     {
-      "bytes": 23340,
+      "bytes": 23474,
       "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/README.md",
-      "sha256": "7e6709cfdedbf11ca55c980a476294126b87ccf8526ac844a9e40438c659c0ea"
+      "sha256": "face0171534fc49ddee44c3c73f1bb8ba933f934181e92a164d176daeb1e2a7a"
     },
     {
-      "bytes": 16460,
+      "bytes": 17111,
       "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/SECURITY.md",
-      "sha256": "13b94a18588f21f363675b000a0746eee2013774a8bc18404086c7c3f3302e92"
+      "sha256": "0ff0e0246b67eca767c694a63504cedc07338f5afb0271c985220125f910bc8d"
     },
     {
       "bytes": 17115,
@@ -49,10 +49,10 @@
       "sha256": "bc7a162f81206c5d29ec776d78ee5e7a078156d40e00bec95cb96d360646a2ae"
     },
     {
-      "bytes": 11915,
+      "bytes": 15612,
       "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/docs/TASKS.md",
-      "sha256": "2e66663dee46272e329047bcab25eb07310b6800e48c5c62a250d048248e7587"
+      "sha256": "cc1f6f3372059cec7d9907ac68d9009d285de4d2393fd554681e9720d8d0f95d"
     },
     {
       "bytes": 1555,
@@ -67,16 +67,22 @@
       "sha256": "f527715625b02a8cd2a5dd94cfeebd6b29df11bac94b5982e2861ad74521228d"
     },
     {
-      "bytes": 45481,
+      "bytes": 13856,
       "componentId": "context-canvas-codex",
-      "path": "plugins/context-canvas-codex/scripts/canvas_tasks.py",
-      "sha256": "016ced7b504f8471c27e4ee8b2c393087acc3bba638653096cd96ebdb25253e4"
+      "path": "plugins/context-canvas-codex/scripts/canvas_goals.py",
+      "sha256": "caf563b44afcd904caaa0377d49746c72d72e5928490b17c53b7ae345d21b880"
     },
     {
-      "bytes": 294270,
+      "bytes": 47144,
+      "componentId": "context-canvas-codex",
+      "path": "plugins/context-canvas-codex/scripts/canvas_tasks.py",
+      "sha256": "65b5131a483bee23fa029087297a0a7b378291268e5227f0990319201f946e8d"
+    },
+    {
+      "bytes": 295458,
       "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/scripts/context_canvas.py",
-      "sha256": "eb930b12b1125b941b14ca44b070a6ae98dccad21f29ee75aca6e67648769def"
+      "sha256": "862652211b2beebc41b48f51306a523a41b192e9f5e1bbf100fd6dab1756a43d"
     },
     {
       "bytes": 30984,
@@ -91,10 +97,10 @@
       "sha256": "918b7d097546528edec82fe2de16e6c05f5ec408255dab69dd1f8cc16f46722d"
     },
     {
-      "bytes": 26403,
+      "bytes": 38330,
       "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/scripts/test_canvas_tasks.py",
-      "sha256": "2a4666f3c2b537baa3b144c8789a7b8080be3bfbefca1c8a9fa2a496c5d354d7"
+      "sha256": "afe4f3bf3c110288ce70cc9dc3f6132c76e0e7a2e4d38773abcc5ae1fc3369ec"
     },
     {
       "bytes": 258124,
@@ -103,10 +109,10 @@
       "sha256": "bb4ee663118f71e436472401ec04dd7e55128984128dd851dba212028779c8e8"
     },
     {
-      "bytes": 6276,
+      "bytes": 6888,
       "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/skills/context-canvas-checkpoint/SKILL.md",
-      "sha256": "e37e3a55c2cadffcfc6926287395eb607fb90db5ee4f3a4041d06ce9b7fe5c92"
+      "sha256": "4dcf1e7eeca4d4906d4af6a1f2e758431c3ce41cb041588136b4bb9a9f1636c9"
     },
     {
       "bytes": 521,

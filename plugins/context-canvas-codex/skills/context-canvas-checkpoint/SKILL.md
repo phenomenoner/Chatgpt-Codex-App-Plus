@@ -29,6 +29,14 @@ tool output, launch agents or perform an external action.
   Record only meaningful changes. Before switching, save `next_step` with
   `kind=pause` or `checkpoint`. For an independent subtask pass `parent_id`
   and `parent_rev` to `canvas_open`. Pass `return_to` for an interruption.
+- For a long task, track the original acceptance targets with `watch` on
+  open or checkpoint. Use short labels. At meaningful progress points report
+  `progress` with the target and `step`, or use `verification` with the actual
+  `observed` scope and evidence. Check `goal_check` while work is active.
+  Compare open commitments against user changes and actual results. Record a
+  `checked` checkpoint with the next step. Keep ideas and separate tasks free
+  to continue. Only explicit user changes can defer or withdraw an obligation.
+  See the [examples](../../docs/TASKS.md#check-commitments-while-working).
 - Resume with `canvas_focus(task_id)`. For an explicit handoff when the ID
   was lost use `canvas_focus(query)` and match the goal and checkpoint within
   the allowed local space. Compare ambiguous candidates. Never pick the newest

@@ -45,6 +45,63 @@ changed during pagination. For a changed baseline, request a fresh brief.
 Recorded evidence is always historical. The tools never open a file or URL
 to verify it. Check its accessibility, digest, relevance and version yourself.
 
+## Check commitments while working
+
+For long work, name the outcomes already promised. For example, a support task may
+need both a running service and a delivered message. These can be checked separately.
+
+```json
+{"goal":"Restore message delivery","watch":["service","delivery"]}
+```
+
+Use this with `canvas_open`. For work already in progress add `watch` to a
+`canvas_record` checkpoint. Use up to 16 distinct short labels. A later checkpoint
+can add labels. It cannot silently replace the original set. Keep sensitive values
+out of labels. Everything also works in a temporary task, except the optional
+hook reminder.
+
+At a meaningful point use `canvas_record` with the current ID, revision, summary
+and one `progress` object. Supply the actual evidence or next step as indicated.
+
+| Entry kind | Progress fields | Meaning |
+| --- | --- | --- |
+| `checkpoint` | `{"target":"delivery","status":"step"}` | Partial work. The target stays open. |
+| `checkpoint` | `{"target":"delivery","status":"checked"}` | You compared current evidence with the original commitment. Save `next_step`. |
+| `checkpoint` | `{"target":"delivery","status":"changed"}` | The inputs changed. Save the next check and test again. |
+| `verification` | `{"target":"delivery","status":"verified","observed":"service"}` | The evidence covers only the service. The result requests a scope check. |
+| `verification` | `{"target":"delivery","status":"verified","observed":"delivery"}` | An exact observation is recorded with the supplied evidence. A later `failed` result reopens the target. |
+| `blocker` | `{"target":"delivery","status":"blocked"}` | Record the actual dependency and a next step. Resolve the blocker by its entry revision. |
+| `decision` | `{"target":"delivery","status":"deferred","user_change":true}` | Record an explicit user revision. Use `withdrawn` for removal and `resumed` to resume. Deferral and resumption need a next step. |
+
+A normal note, child task, new idea or unrelated success never satisfies a target.
+A verification needs a checked pointer and SHA-256. The caller is responsible
+for the meaning of labels, the evidence and any claimed user instruction.
+Canvas does not inspect files, infer intent or change permissions.
+
+Read `goal_check` in the result or the next `canvas_focus(task_id)`. It shows
+each target's state and its source revision. History includes the updates.
+An explicit scope mismatch, failed result or invalidated proof prompts a check.
+Three recorded steps over at least 30 minutes without a target check can also
+prompt a review. A reminder asks for an evidence check. It never stops execution
+or declares that a task has drifted. Keep exploring. Record the next action on
+an outstanding commitment when useful. Handoff previews keep this local view
+outside the portable packet. Check open items yourself before sharing a brief.
+
+### Optional in-turn reminder
+
+With an enabled and trusted plugin `PostToolUse` hook, a successful watched
+open, focus or record can also enable an in-turn reminder in the personal host.
+After at least 30 minutes and three distinct supported work calls, the hook can
+suggest a current check even if the agent forgot to log progress. It counts
+shell, patch and context-mode execution callbacks only. It does not use
+associations, search results, tool text or prompts as evidence. One reminder is
+enough until a new check. Paused and closed tasks stay quiet.
+
+There is no background timer. A silent process, an unsupported tool, a new
+turn without a fresh task binding, disabled hooks and detached clients give no
+such signal. Typed checks still work through the task API. See the [storage
+boundaries](../SECURITY.md) before enabling watches.
+
 ## A second task or another agent
 
 A new question can be a note on the same task. When it has its own outcome
