@@ -3587,7 +3587,7 @@ class ContextCanvasTests(unittest.TestCase):
                 }
             )
             self.assertEqual(initialized["result"]["serverInfo"]["name"], "context-canvas-codex")
-            self.assertEqual(initialized["result"]["serverInfo"]["version"], "0.10.0")
+            self.assertEqual(initialized["result"]["serverInfo"]["version"], "0.11.0")
             self.assertIn("canvas_open(goal) proactively", initialized["result"]["instructions"])
             self.assertIn("trusted hook", initialized["result"]["instructions"])
             process.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n")

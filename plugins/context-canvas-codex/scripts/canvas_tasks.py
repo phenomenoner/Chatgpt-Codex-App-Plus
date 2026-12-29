@@ -118,8 +118,10 @@ TOOLS = [
           "watch": goals.WATCH, "progress": goals.PROGRESS},
          "task_id", "rev", "kind", "summary"),
     tool("canvas_handoff",
-         "Preview a portable, untrusted task brief. No raw evidence, permissions, history "
-         "or assignment travels. Review before sharing. Use canvas_open(packet=...) to import.",
+         "Preview a portable, untrusted task brief. Inspect local goal_check and optional suggestion. "
+         "Skip it or preview again at the same rev with a reviewed next_step and all redactions. "
+         "Share only the reviewed packet. Evidence and permissions stay local. "
+         "Import with canvas_open(packet=...).",
          {"task_id": IDENTIFIER, "rev": REV, "goal": NOTE, "summary": NOTE,
           "next_step": SMALL, "limits": SMALL,
           "legacy_id": {"type": "string", "pattern": "^cc-[0-9a-f]{64}$"},
@@ -180,6 +182,39 @@ def digest(value):
     data = json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":"),
                       allow_nan=False).encode("utf-8")
     return hashlib.sha256(data).hexdigest()
+
+
+def _handoff_suggestion(check, blocker, changed_inputs, packet):
+    """Pick one check without interpolating private labels, observations or stored text."""
+    states = {row["status"] for row in check.get("targets", {}).values()}
+    if blocker:
+        reason = "blocker"
+        step = "A blocker remains. Check whether it has cleared and verify the outcome before proceeding."
+    elif changed_inputs:
+        reason = "inputs"
+        step = "An input needs review. Check its current version and completion before relying on earlier results."
+    elif "invalidated" in states:
+        reason = "invalidated"
+        step = "Earlier evidence was invalidated. Find current evidence for the intended outcome."
+    elif "changed" in states:
+        reason = "changed"
+        step = "Inputs changed. Check the result against the current version before using the earlier finding."
+    elif "scope_mismatch" in states:
+        reason = "scope_mismatch"
+        step = ("The check covered a different scope. Look for direct evidence of the intended outcome, "
+                "such as a receipt for this version.")
+    elif "failed" in states:
+        reason = "failed"
+        step = "A check failed. Inspect the failure and confirm the current outcome before proceeding."
+    elif states & {"step", "reminded"} or {"open", "verified"} <= states:
+        reason = "open"
+        step = "Part of the work remains unverified. Check the outstanding outcome against a current result or receipt."
+    else:
+        return None
+    step += " If the outcome is unknown, do not repeat the action."
+    if step not in packet["summary"] and step not in packet["next_step"]:
+        return {"reason": reason, "next_step": step}
+    return None
 
 
 class TaskDesk:
@@ -723,9 +758,11 @@ class TaskDesk:
         t = self._task(db, a["task_id"], a["rev"])
         latest = db.execute("""SELECT summary FROM entries WHERE task=? AND closed_by IS NULL
                                ORDER BY rev DESC LIMIT 1""", (t["id"],)).fetchone()
-        needs_check = self._changed_inputs(db, t["id"]) or bool(db.execute(
+        blocker = bool(db.execute(
             "SELECT 1 FROM entries WHERE task=? AND kind='blocker' AND closed_by IS NULL LIMIT 1",
             (t["id"],)).fetchone())
+        changed_inputs = self._changed_inputs(db, t["id"])
+        needs_check = blocker or changed_inputs
         packet = {"format": "task-brief/1", "goal": a.get("goal", t["goal"]), "source_rev": t["rev"],
                   "needs_recheck": needs_check,
                   "summary": a.get("summary", latest[0]),
@@ -739,6 +776,11 @@ class TaskDesk:
         goals.annotate(db, {}, local, self._check)
         if "goal_check" in local:
             result["goal_check"] = local["goal_check"]
+        # Keep the draft outside the digest. An explicit summary or step is the author's choice.
+        if "summary" not in a and "next_step" not in a:
+            draft = _handoff_suggestion(local.get("goal_check", {}), blocker, changed_inputs, packet)
+            if draft:
+                result["suggestion"] = draft
         return result
 
     def _submit(self, db, a):

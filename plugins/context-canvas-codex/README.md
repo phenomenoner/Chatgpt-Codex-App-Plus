@@ -1,6 +1,6 @@
 # Context Canvas for Codex
 
-**Pick up any task, even in the middle of a conversation.** Context Canvas 0.10 lets a Codex agent start a local task from a goal, park a detour, resume an exact revision and review another agent’s result. Independent tasks work without hooks, a project marker or a pre-existing ID.
+**Pick up any task, even in the middle of a conversation.** Context Canvas 0.11 lets a Codex agent start a local task from a goal, park a detour, resume an exact revision and review another agent’s result. Independent tasks work without hooks, a project marker or a pre-existing ID.
 
 [![A red thread from a stack of historical records to one handoff card](https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/releases/download/context-canvas-codex-v0.8.0/context-canvas-handoff.png)](https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-canvas/)
 
@@ -22,7 +22,7 @@ codex plugin list
 
 1. In a fresh conversation check that `canvas_open` is available. Call it with a goal such as `{"goal":"Find the first failing import"}`. Retain the returned `task_id` and `rev`.
 2. Use `canvas_record` for a meaningful finding and next step. Call `canvas_focus` with that task ID to return after an interruption. A separate goal can have its own ID, even within this conversation.
-3. For another agent, open a child and inspect the results in the parent’s inbox. For a different profile, preview `canvas_handoff` and share only the fields you approve. See [worked examples](docs/TASKS.md) for the revision checks and limits.
+3. For another agent, open a child and inspect the results in the parent’s inbox. For a different profile, preview `canvas_handoff`. A service check can leave delivery unverified. Use, edit or skip the suggested check before sharing the [reviewed packet](docs/TASKS.md#portable-handoffs).
 
 ### Optional project preview for classic maps
 

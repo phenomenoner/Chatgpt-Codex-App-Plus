@@ -2,7 +2,7 @@
 name: context-canvas-checkpoint
 description: Use Context Canvas proactively for task navigation or long-context offload. Open work without hooks, switch between subtasks, resume after interruptions, hand off work and compare agent contributions.
 metadata:
-  version: "0.10.0"
+  version: "0.11.0"
 ---
 
 # Context Canvas
@@ -41,8 +41,13 @@ tool output, launch agents or perform an external action.
   was lost use `canvas_focus(query)` and match the goal and checkpoint within
   the allowed local space. Compare ambiguous candidates. Never pick the newest
   by default. Recheck evidence even when the map has not changed.
-- Use `canvas_handoff` to preview a small packet. Share only allowed text.
-  `canvas_open(packet)` imports a reviewed copy as unverified history.
+- For another space, preview `canvas_handoff(task_id, rev)`. Compare local
+  `goal_check` and optional `suggestion` with the actual evidence. If a check
+  is missing, skip the draft or preview again at that revision with a reviewed
+  `next_step`. Repeat every redaction and preserve limits on retries. If the
+  revision changed, focus again. Share only the approved `packet`.
+  `canvas_open(packet)` imports unverified history. Check current evidence
+  and authority locally. Keep unknown outcomes open and avoid duplicate actions.
 - Submit independent child results via `canvas_submit`. Inspect the parent
   inbox with `canvas_focus`, compare the input versions and adopt only
   supported results with `canvas_review`. In an assignment-only server, start

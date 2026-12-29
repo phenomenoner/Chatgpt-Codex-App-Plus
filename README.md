@@ -3,7 +3,7 @@
 
 [繁體中文](README.md) · [English](README.en.md) · [專案介紹](ABOUT.md) · [安全界線](SECURITY.md) · [MIT](LICENSE)
 
-**工作做到一半，隨時能開一張任務圖。** Context Canvas 0.10 讓 Codex 代理用一句目標開始，在同一個對話切換多個子任務，也能把一份摘要交給下個對話，或讓多位代理分頭查證、交回結果。開新任務不需要 Hook、專案設定或現成識別碼。
+**工作做到一半，隨時能開一張任務圖。** Context Canvas 0.11 讓 Codex 代理用一句目標開始，在同一個對話切換多個子任務，也能把一份摘要交給下個對話，或讓多位代理分頭查證、交回結果。開新任務不需要 Hook、專案設定或現成識別碼。
 
 [![一疊深藍資料頁，紅線連到一張留下下一步的卡片](https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/releases/download/context-canvas-codex-v0.8.0/context-canvas-handoff.png)](https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-canvas/)
 
@@ -15,11 +15,11 @@
 
 假設原本在查畫面延遲，途中發現輸入失效，得先處理。代理可以把「哪一組數據可比較、下一個檢查是什麼」留在原圖，另開子題。回來時讀取原圖的停點，兩邊的測試紀錄仍各自獨立。
 
-| 當下需要 | Context Canvas 0.10 怎麼做 |
+| 當下需要 | Context Canvas 0.11 怎麼做 |
 |---|---|
 | 途中開新工作 | `canvas_open` 只需要目標。`canvas_record` 記下決定、阻礙與下一步。`canvas_focus` 回到指定工作。 |
 | 核對原本答應的事 | 用 `watch` 列出要驗收的目標。每次記錄進度時，`goal_check` 會指出還缺哪一項證據。另開支線不會改寫目標。 |
-| 跨對話接手 | 同一個本機空間可按目標找回，核對後再繼續。跨環境用 `canvas_handoff` 預覽並挑選要交付的內容。 |
+| 跨對話接手 | 同一空間用任務 ID 接續。跨環境先用 `canvas_handoff` 預覽。若只確認服務在線，還沒核對送達回執，可採用、改寫或略過本機建議。只有選定的文字會進入交接包。[看範例](plugins/context-canvas-codex/docs/TASKS.md#portable-handoffs) |
 | 多位代理一起查 | 每位代理處理各自的子題。`canvas_submit` 分項提交，主圖用 `canvas_review` 採用、退回、婉拒或撤回。 |
 | 選用舊版專案預覽 | 專案只有一個可接續的登錄時，`SessionStart` 預覽最多 1,024 個 UTF-8 位元組的摘要。第一次成功編輯節點，才建立後繼地圖。 |
 | 找出變更 | `canvas_brief` 以緊湊的 JSON 列出未完成的前置項目。傳入 `since` 比較版本，`canvas_read(node=n)` 只展開一筆。 |

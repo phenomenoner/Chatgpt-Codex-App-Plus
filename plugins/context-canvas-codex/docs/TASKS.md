@@ -159,16 +159,51 @@ transmits raw evidence automatically.
 
 Call `canvas_handoff(task_id,rev)`. Inspect the packet's goal, summary,
 next step and limits. Supply a safer `goal`, `summary`, `next_step` or `limits`
-when previewing to avoid carrying unrelated context. Only share a packet
-with an authorized recipient. The digest checks consistency. Verify the sender
-separately. When the source has open blockers or outdated inputs, the packet
-includes `needs_recheck=true`. Its summary becomes a blocker at revision 1
-in the new task. Recheck the issue and resolve it before completing that task
-or adopting a result from it.
+when previewing to avoid carrying unrelated context. Share only the reviewed
+`packet` with an authorized recipient. The rest of the preview stays local.
+The digest checks consistency. Verify the sender separately.
+
+### Choose the next check
+
+Suppose you checked that a service was running. You still need to know
+whether a report arrived. In the source preview, `goal_check` shows
+`delivery` as open with `observed="service"`. The optional local
+`suggestion` has a reason (`scope_mismatch`) and a draft `next_step`.
+It suggests looking for direct evidence such as a receipt.
+
+1. **Skip** the suggestion by keeping the original packet. Previewing leaves
+   the task, packet and digest unchanged.
+2. **Use or edit** the draft by calling `canvas_handoff` again with the same
+   task ID, revision and redactions. Supply `suggestion.next_step` or your
+   own text as `next_step` (up to 240 characters). For example, “Check the
+   receipt for this version of the report. If delivery is unknown, do not
+   resend.” Keep any existing conditions on retries.
+3. Review the new packet. If the revision changed, use `canvas_focus` and
+   start a new preview. Recheck dependencies even at the same revision.
+   Editing the packet by hand breaks its digest.
+
+The preview offers at most one draft. It prioritizes a blocker, an input
+that needs review, invalidated evidence, changed inputs on a watched target,
+a scope mismatch, a failed check, then partial work. See `goal_check` for
+other targets. Starting a watch alone produces no draft. An explicit preview
+`summary` or `next_step` suppresses suggestions, as does an existing copy
+of the same draft. Canvas does not interpret arbitrary prose or inspect files.
+The fixed drafts use no private labels, evidence or identifiers. Review your
+own text for private details, including the original goal and latest summary.
+
+### Recheck at the destination
+
+An open blocker or an outdated dependency sets `needs_recheck=true`.
+The packet summary becomes a blocker at revision 1 in the new task.
+Resolve it before completing that task or adopting a result from it.
+An unfinished target alone leaves the flag false. A false flag makes no
+claim about completion.
 
 On the destination, `canvas_open(packet=...)` creates a separate active task
 from the reviewed text. It cannot revive an old assignment, mark work
 verified or read the source. Recheck claims against today's local evidence.
+If evidence is unavailable, keep the outcome unknown and avoid repeating
+an action based on the packet alone.
 If two people independently worked on the same problem while disconnected,
 keep both histories and explicitly select the results worth sharing.
 

@@ -1,6 +1,6 @@
 {
   "name": "context-canvas-codex",
-  "version": "0.10.0+codex.202612280703",
+  "version": "0.11.0+codex.202612291644",
   "description": "Start independent tasks, track evidence for original goals during long work, hand off a brief and review contributions from other agents.",
   "author": {
     "name": "phenomenoner"

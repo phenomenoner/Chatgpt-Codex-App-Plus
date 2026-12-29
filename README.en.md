@@ -2,7 +2,7 @@
 
 [繁體中文](README.md) · [English](README.en.md) · [About](ABOUT.md) · [Security](SECURITY.md) · [MIT](LICENSE)
 
-**Start a task at any point in the conversation.** Context Canvas 0.10 lets a Codex agent switch between subtasks, hand off a short brief or review results from other agents. A goal is enough to start. There is no hook, project setup or existing ID requirement for an independent task.
+**Start a task at any point in the conversation.** Context Canvas 0.11 lets a Codex agent switch between subtasks, hand off a short brief or review results from other agents. A goal is enough to start. There is no hook, project setup or existing ID requirement for an independent task.
 
 [![A red thread connects a stack of navy pages to a single handoff card](https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/releases/download/context-canvas-codex-v0.8.0/context-canvas-handoff.png)](https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-canvas/)
 
@@ -14,11 +14,11 @@
 
 An agent investigating a slow dashboard discovers a broken shortcut. It saves the comparison to run next, opens a separate task and fixes the shortcut. When it returns, the earlier measurements still belong to the original investigation.
 
-| Agent task | How Context Canvas 0.10 helps |
+| Agent task | How Context Canvas 0.11 helps |
 |---|---|
 | Interrupt and resume | `canvas_open` takes a goal. `canvas_record` saves decisions and next steps. `canvas_focus` returns to one task. |
 | Check the original goals | Use `watch` to name the outcomes you owe. As you record progress, `goal_check` shows which targets still need evidence. Side tasks leave those targets intact. |
-| Hand off | Look up a known goal in the same space or use `canvas_handoff` to preview a summary for another environment. |
+| Hand off | Resume by ID in the same space. For another environment, use `canvas_handoff` to [review a next step](plugins/context-canvas-codex/docs/TASKS.md#portable-handoffs). If you checked service health but still need a delivery receipt, you can use, edit or skip the local suggestion. |
 | Collaborate | Give agents separate child tasks. `canvas_submit` proposes a result. The parent can accept, return, decline or withdraw it with `canvas_review`. |
 | Opt into classic project previews | A single eligible registration at an enabled project root gives `SessionStart` a preview of up to 1,024 UTF-8 bytes plus the binding. Only a successful node edit creates a successor. |
 | Find what changed | `canvas_brief` returns compact JSON rows and unmet prerequisites. Pass `since` to compare revisions or `canvas_read(node=n)` to expand one row. |

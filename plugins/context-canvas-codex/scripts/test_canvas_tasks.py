@@ -310,6 +310,131 @@ class TaskTest(unittest.TestCase):
         with self.rejects("unavailable"):
             self.focus(secret)
 
+    def test_handoff_scope_choice_is_local_until_reviewed(self):
+        def preview(observed):
+            task = self.start("Prepare a report and check delivery", watch=["report", "delivery"])
+            self.record(task, 1, "verification", summary="Report created", evidence=PROOF,
+                        progress=dict(target="report", status="verified", observed="report"))
+            self.record(task, 2, "verification", summary="Checked the available receipt",
+                        progress=dict(target="delivery", status="verified", observed=observed),
+                        evidence=PROOF, next_step="Review the result")
+            return task, self.use("handoff", task_id=task, rev=3)
+
+        _, done = preview("delivery")
+        task, partial = preview("service")
+        self.assertEqual(done["goal_check"]["open"], [])
+        self.assertEqual(partial["goal_check"]["open"], ["delivery"])
+        self.assertEqual(partial["packet"], done["packet"])
+        self.assertFalse(partial["packet"]["needs_recheck"])
+        self.assertNotIn("suggestion", done)
+        self.assertEqual(partial["suggestion"]["reason"], "scope_mismatch")
+        draft = partial["suggestion"]["next_step"]
+        self.assertIn("receipt", draft)
+        self.assertIn("do not repeat", draft.lower())
+        self.assertNotIn("service", draft)
+        self.assertEqual(self.use("handoff", task_id=task, rev=3), partial)
+        other = self.client(CONTEXT_CANVAS_SPACE="recipient")
+        for step in (draft, "先核對此版的交付回執。結果不明時不要重送。"):
+            chosen = self.use("handoff", task_id=task, rev=3, next_step=step)
+            self.assertNotIn("suggestion", chosen)
+            packet = chosen["packet"]
+            self.assertEqual(packet.keys(), done["packet"].keys())
+            self.assertEqual({k for k in packet if packet[k] != done["packet"][k]},
+                             {"next_step", "digest"})
+            imported = self.use("open", client=other, packet=packet)
+            self.assertNotEqual(imported["task_id"], task)
+            self.assertIn("unverified", imported["notice"])
+            resumed = self.focus(imported["task_id"], client=other)
+            self.assertEqual(resumed["next_step"], step)
+            self.assertNotIn("goal_check", resumed)
+            self.assertEqual(resumed["blockers"], [])
+        self.assertEqual(self.focus(task)["next_step"], "Review the result")
+        self.record(task, 3, "verification", evidence=PROOF,
+                    progress=dict(target="delivery", status="verified", observed="delivery"))
+        with self.rejects("revision changed"):
+            self.use("handoff", task_id=task, rev=3, next_step=draft)
+        self.assertNotIn("suggestion", self.use("handoff", task_id=task, rev=4))
+
+    def test_handoff_draft_is_independent_of_private_labels_and_evidence(self):
+        drafts = []
+        for tag in ("SecretA", "PrivateB"):
+            proof = dict(PROOF, pointer=f"{tag}/internal.log")
+            t = self.start("Review", watch=[tag], limits="Read only")
+            self.record(t, 1, "verification", evidence=proof,
+                        progress=dict(target=tag, status="verified", observed=tag + ".probe"))
+            result = self.use("handoff", task_id=t, rev=2)
+            draft = result["suggestion"]
+            drafts.append(draft)
+            packet = self.use("handoff", task_id=t, rev=2, next_step=draft["next_step"])["packet"]
+            self.assertEqual(packet["limits"], "Read only")
+            for private in (tag, t, proof["pointer"], proof["sha256"]):
+                self.assertNotIn(private, json.dumps([draft, packet]))
+            with self.rejects("invalid packet"):
+                self.use("open", packet=dict(packet, suggestion=draft))
+        self.assertEqual(drafts[0], drafts[1])
+
+    def test_handoff_uses_current_checks_without_turning_gaps_into_blockers(self):
+        t = self.start(watch=["report", "delivery"])
+
+        def check(rev, reason=None, blocked=False):
+            preview = self.use("handoff", task_id=t, rev=rev)
+            self.assertEqual(preview["packet"]["needs_recheck"], blocked)
+            self.assertEqual(preview["requires_revalidation"], blocked)
+            if reason is None:
+                self.assertNotIn("suggestion", preview)
+                return
+            self.assertEqual(preview["suggestion"]["reason"], reason)
+            step = preview["suggestion"]["next_step"]
+            self.assertLessEqual(len(step), tasks.SMALL["maxLength"])
+            self.assertIn("do not repeat", step.lower())
+            self.assertNotIn("suggestion", self.use("handoff", task_id=t, rev=rev, next_step=step))
+
+        check(1)
+        passed = dict(target="report", status="verified", observed="report")
+        self.record(t, 1, "verification", evidence=PROOF, progress=passed)
+        check(2, "open")
+        self.record(t, 2, "checkpoint", next_step="Check inputs",
+                    progress=dict(target="report", status="changed"))
+        check(3, "changed")
+        self.record(t, 3, "verification", evidence=PROOF, progress=dict(passed, status="failed"))
+        check(4, "failed")
+        self.record(t, 4, "verification", evidence=PROOF, progress=passed)
+        self.record(t, 5, "invalidate", entry_rev=5)
+        check(6, "invalidated")
+        self.record(t, 6, "blocker", next_step="Wait for access",
+                    progress=dict(target="delivery", status="blocked"))
+        check(7, "blocker", True)
+        self.record(t, 7, "resolve", entry_rev=7)
+        check(8, "invalidated")
+        self.record(t, 8, "verification", evidence=PROOF, progress=passed)
+        self.record(t, 9, "decision", next_step="Wait for owner",
+                    progress=dict(target="delivery", status="deferred", user_change=True))
+        check(10)
+        self.record(t, 10, "decision", next_step="Review the receipt",
+                    progress=dict(target="delivery", status="resumed", user_change=True))
+        check(11)
+        self.record(t, 11, "checkpoint", progress=dict(target="delivery", status="step"))
+        check(12, "open")
+        self.record(t, 12, "checkpoint", next_step="Review the receipt",
+                    progress=dict(target="delivery", status="checked"))
+        check(13)
+        self.record(t, 13, "decision",
+                    progress=dict(target="delivery", status="withdrawn", user_change=True))
+        check(14)
+
+    def test_handoff_keeps_ordinary_and_reviewed_steps_quiet(self):
+        task = self.start(next_step="Read the local log")
+        self.assertNotIn("suggestion", self.use("handoff", task_id=task, rev=1))
+        self.record(task, 1, "blocker", summary="Access unavailable")
+        result = self.use("handoff", task_id=task, rev=2)
+        self.assertEqual(result["suggestion"]["reason"], "blocker")
+        self.assertNotIn("suggestion", self.use("handoff", task_id=task, rev=2,
+                                                summary="Wait for access before checking the log."))
+        self.record(task, 2, "note", summary=result["suggestion"]["next_step"])
+        self.assertNotIn("suggestion", self.use("handoff", task_id=task, rev=3))
+        self.record(task, 3, "resolve", entry_rev=2)
+        self.assertNotIn("suggestion", self.use("handoff", task_id=task, rev=4))
+
     def test_packet_is_portable_bounded_and_untrusted(self):
         a = self.start("Check transport", limits="Offline only")
         self.record(a, 1, "finding", evidence=PROOF, summary="Original claim", next_step="Run again")
@@ -525,7 +650,10 @@ class TaskTest(unittest.TestCase):
             self.record(child, 2, "require", related_id=parent, related_rev=2)
         self.record(source, 2, "invalidate", entry_rev=2)
         self.assertIn(proposal, self.focus(parent, since_rev=2)["check_accepted"])
-        self.assertTrue(self.use("handoff", task_id=parent, rev=2)["packet"]["needs_recheck"])
+        stale = self.use("handoff", task_id=parent, rev=2)
+        self.assertTrue(stale["packet"]["needs_recheck"])
+        self.assertEqual(stale["suggestion"]["reason"], "inputs")
+        self.assertNotIn(source, stale["suggestion"]["next_step"])
         with self.rejects("outdated"):
             self.record(parent, 2, "complete", evidence=PROOF)
 
@@ -642,6 +770,28 @@ class TaskTest(unittest.TestCase):
         self.assertEqual(found["structuredContent"]["items"][0]["task_id"],
                          created["structuredContent"]["task_id"])
         self.assertFalse(self.root.exists())
+
+    def test_mcp_handoff_draft_across_processes(self):
+        t = self.start("Confirm receipt", watch=["receipt"])
+        self.record(t, 1, "verification", evidence=PROOF,
+                    progress=dict(target="receipt", status="verified", observed="network"))
+
+        def call(name, space="personal", **args):
+            _, replies = self.wire([("canvas_" + name, args)], CONTEXT_CANVAS_SPACE=space)
+            result = replies[0]["result"]
+            self.assertFalse(result["isError"], result)
+            return result["structuredContent"]
+
+        preview = call("handoff", task_id=t, rev=2)
+        draft = preview["suggestion"]["next_step"]
+        packet = call("handoff", task_id=t, rev=2, next_step=draft)["packet"]
+        imported = call("open", space="other", packet=packet)
+        self.assertIn("unverified", imported["notice"])
+        resumed = call("focus", space="other", task_id=imported["task_id"])
+        self.assertEqual(resumed["next_step"], draft)
+        self.assertNotIn("network", json.dumps(resumed))
+        self.assertNotIn("suggestion", resumed)
+        self.assertNotIn("goal_check", resumed)
 
     def test_mcp_restart_cli_handoff_and_worker_surface(self):
         listed, calls = self.wire([("canvas_open", {"goal": "Latency comparison"})])

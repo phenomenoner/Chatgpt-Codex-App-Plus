@@ -1,12 +1,17 @@
 # Context Canvas for Codex App and CLI
 
-Context Canvas 0.10 supports [independent tasks](../plugins/context-canvas-codex/docs/TASKS.md) and classic maps.
+Context Canvas 0.11 supports [independent tasks](../plugins/context-canvas-codex/docs/TASKS.md) and classic maps.
 Start an independent task with `canvas_open(goal=...)` at any point. Return by ID with `canvas_focus`, update a known revision with `canvas_record`, preview a handoff with `canvas_handoff` or use `canvas_submit` and `canvas_review` for child results. A fresh task needs no hook. Explicitly choose any history you want to carry forward.
 
 For a long task, [name the original outcomes](../plugins/context-canvas-codex/docs/TASKS.md#check-commitments-while-working)
 with `watch` at the start or a checkpoint. Record the actual scope of evidence
 in `progress`. Compare the open targets in `goal_check` with the next action.
 A new idea or a successful side task leaves other commitments intact.
+
+Before changing profiles, [preview the handoff](../plugins/context-canvas-codex/docs/TASKS.md#portable-handoffs).
+If the evidence covers a different outcome, the preview can suggest a check.
+Review or rewrite it using `next_step`. Share only the reviewed `packet`.
+The recipient verifies its claims in the new environment.
 
 The classic adapter keeps four concerns separate.
 

@@ -31,7 +31,7 @@ tasks = importlib.util.module_from_spec(TASK_SPEC)
 TASK_SPEC.loader.exec_module(tasks)
 
 SERVER_NAME = "context-canvas-codex"
-SERVER_VERSION = "0.10.0"
+SERVER_VERSION = "0.11.0"
 SUPPORTED_PROTOCOL_VERSIONS = (
     "2025-11-25",
     "2025-06-18",
