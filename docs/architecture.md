@@ -1,67 +1,29 @@
-# Public bundle architecture
+# How Context Canvas is distributed
 
-## Goal
+The [marketplace entry](../.agents/plugins/marketplace.json) loads one plugin from [its checked-in directory](../plugins/context-canvas-codex). The code, prompts, hooks, MCP entry point and plugin documentation are maintained together. Installation requires Codex with plugin and MCP support, plus Python 3.11 or later with SQLite.
 
-Publish reusable Codex customization without turning a personal Codex home into a public mirror. The repository separates authored components, upstream pointers, public configuration examples, and local runtime state.
+## Existing installations
 
-## Trust boundaries
+The GitHub repository is [phenomenoner/context-canvas](https://github.com/phenomenoner/context-canvas). The marketplace ID is still `codex-app-plus`, and the plugin key is `context-canvas-codex@codex-app-plus`. Keep these identifiers when updating. A second marketplace ID can create a separate installation.
 
-```text
-personal Codex, agent, and authored-plugin homes
-          |
-          | explicit source manifest only
-          v
-  fail-closed exporter ----> blocked findings
-          |
-          | normalized UTF-8/LF files
-          v
-  vendored public skills/plugins + SHA-256 lock
-          |
-          | tests + repository-wide hygiene scan
-          v
-       GitHub public repository
-```
+1. Inspect the existing source with `codex plugin list --marketplace codex-app-plus --json`.
+2. For a local checkout, keep its folder. In the matching clone, inspect `git remote -v`. Only if `origin` points at the former home of this same repository, update it with `git remote set-url origin https://github.com/phenomenoner/context-canvas.git`. A local marketplace continues to use its registered folder.
+3. For an existing Git-backed marketplace tracking the default branch, use `codex plugin marketplace upgrade codex-app-plus`. Respect any intentionally pinned revision. Avoid adding a second source with the same marketplace ID.
+4. Check the reported version and enabled state. In a fresh session, check for one `context-canvas` MCP service and the `canvas_open` tool. Review changed hook definitions individually in `/hooks` if you use them. Independent tasks do not require these hooks.
 
-Runtime state is outside the export boundary. Authentication, sessions, memories, goals, logs, attachments, connector state, project trust paths, backups, and local plugin caches are not eligible sources.
+For a first installation, follow the [new registration instructions](../README.en.md#install). The release ZIP contains plugin files. The Git repository also contains the marketplace definition.
 
-## Vendored versus pointer-only
+## What crosses a boundary
 
-A component is vendored only when it is authored or maintained as part of this collection, has a clear public license boundary, and passes the public scanner. A component remains pointer-only when a canonical public repository already exists or its redistribution terms belong upstream.
+- **Processes on the same device.** The same local account, storage root and space can open the same persistent task by ID. A revision protects against stale writes. Process-only tasks disappear when the server exits.
+- **Related work.** A child can submit a proposal. A parent reviews it against the original goal and current evidence.
+- **Different profiles.** A handoff preview lets the author select text for a portable brief. The receiver creates an independent task. The brief conveys no access rights or verification status.
+- **Classic maps.** A project can opt in to a bounded historical preview. Registration is local. A marker in a shared checkout cannot register another user's project.
 
-Pointers are bound to a full commit in `manifest/public-sources.json` and copied into `manifest/public-lock.json`. Weekly automation may report upstream drift, but it must not silently replace a pinned dependency or copy upstream content into this repository.
+[Task examples](../plugins/context-canvas-codex/docs/TASKS.md) · [Storage and consent](../plugins/context-canvas-codex/SECURITY.md) · [Technical reference](context-canvas-codex.md)
 
-## Export invariant
+## Publishing
 
-Components maintained in this repository use `sourceRoot: repository`, with an
-explicit source path relative to the selected checkout. Context Canvas uses its
-existing `plugins/context-canvas-codex` directory as both source and destination:
-sync validates and locks those maintained files instead of importing an older
-external installation. Other approved components retain their declared source
-roots. Changing a component's source root still requires interactive review.
+The [source list](../manifest/public-sources.json) permits only the reviewed files in the plugin directory. It cannot select an external source. The package [inventory](../manifest/public-lock.json) records each plugin file, normalized UTF-8 size and SHA-256 digest. The checker walks the public repository, rejects linked paths and sensitive files, and compares the plugin with that inventory. A deliberate `lock` operation refreshes only the inventory after successful scanning. There is no import from an installed plugin or a personal skill directory.
 
-The exporter computes the desired public tree from the manifest, not from directory discovery. Unlisted files remain local. Listed text is normalized, scanned, and hashed before any destination write. Source or destination path escape, symlinks, binary input, credential patterns, private paths, and backup/runtime file types fail closed.
-
-An exception is possible only for a non-secret finding named in the exporter's fixed set, on an exact component-relative file, with a public reason in the manifest. Credential findings are not exemptible.
-
-## Lock invariant
-
-`manifest/public-lock.json` binds every vendored public skill file to:
-
-- repository-relative path;
-- component identity;
-- byte length;
-- SHA-256.
-
-Validation rejects missing, modified, or extra files under every vendored destination and requires the pointer set to match the source manifest.
-
-## Distribution layers
-
-- `skills/`: directly installable workflow packages.
-- `plugins/`: self-contained community plugins; runtime data is never vendored.
-- `.agents/plugins/marketplace.json`: repository marketplace metadata pointing only at checked-in plugin sources.
-- `config/`: safe examples, not a copy of a private profile.
-- `catalog/`: human-facing component purpose, maturity, and requirements.
-- `manifest/`: machine-enforced export authority and lock.
-- `scripts/`: deterministic export, validation, and installation helpers.
-
-The collection is not wrapped into one monolithic plugin. Individual capabilities may ship as plugins when they need a bundled MCP server or lifecycle hook; workflow-only components remain skills. Adding a plugin must not weaken the same source, license, lock, or public-safety boundaries.
+The checks workflow tests the repository and the plugin on Windows and Linux. The Pages workflow publishes the [website directory](../pages) from the default branch. Its root page contains the interactive example. The published measurement retains the original benchmark version and scope.

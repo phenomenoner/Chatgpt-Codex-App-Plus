@@ -1,13 +1,11 @@
-# About ChatGPT Codex App Plus
+# Context Canvas for Codex
 
-ChatGPT Codex App Plus is a community toolkit for people who build with Codex App and Codex CLI. Its [Context Canvas](https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-canvas/) plugin gives AI agents local task memory across sessions. The project also distributes an optional A2A operations skill, configuration examples and links to separately maintained engineering tools.
+Start a task with a goal. Before switching topics, record the result you observed, anything still uncertain and one next step. When you come back, Codex can find the task and check its current revision. A parent task can review proposed work from a child without adopting every finding.
 
-## Why keep a task map?
+A report can be ready while delivery is still uncertain. A handoff preview can suggest checking for a receipt. The author chooses whether to include that check. Importing a brief starts a separate task with unverified history.
 
-An agent can open a task in the middle of a conversation without a hook. It can park a failing check, try two fixes separately and return to the original goal. Another session can read a selected handoff. A parent agent can review a child’s evidence, return an incomplete proposal or adopt the result. [Explore independent tasks](plugins/context-canvas-codex/docs/TASKS.md).
+The plugin stores persistent tasks locally. Its task IDs are separate from conversation titles. Classic project previews and evidence capture are optional features with their own consent requirements. Read [how data is handled](plugins/context-canvas-codex/SECURITY.md) before sharing.
 
-Automatic handoff is off until a project owner registers a reference locally. The first successful node edit creates a successor. A marker committed to Git carries a short name. Each developer decides which local task to associate with that name.
+[Try a handoff](https://phenomenoner.github.io/context-canvas/#handoff) · [Install](README.en.md#install) · [Explore the task protocol](plugins/context-canvas-codex/docs/TASKS.md) · [Read the source](plugins/context-canvas-codex)
 
-[Get started](README.en.md#install-context-canvas) · [繁體中文](README.md) · [Agent protocol](plugins/context-canvas-codex/docs/AGENT_PROTOCOL.md) · [Component catalog](catalog/components.json) · [Security](SECURITY.md)
-
-This independent community project is distributed under the [MIT License](LICENSE). Product names belong to their respective owners.
+This independent community project is maintained by [phenomenoner](https://github.com/phenomenoner) under the [MIT License](LICENSE).

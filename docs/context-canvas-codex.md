@@ -49,7 +49,7 @@ Yes, after [explicit local registration](../plugins/context-canvas-codex/docs/AG
 
 A new session with one active match receives a compact preview at startup. Resume and compact can reuse a valid selection. They never replace a cleared, expired or stale preview. Its first successful node edit revalidates the predecessor, writes the edited successor and advances just that reference. A missing marker, changed directory or competing selection suppresses automatic preview. Stale sessions must review the new head. Clearing a pending preview leaves the source intact. Use `project-skip` for unrelated work and `project-unlink` to disable the route.
 
-The [measurement](https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-canvas/#measure) compares the exact UTF-8 text of different projections of one synthetic task. Session hooks use a separate, smaller budget. Model usage also depends on client serialization and follow-up reads.
+The [measurement](https://phenomenoner.github.io/context-canvas/#measure) compares the exact UTF-8 text of different projections of one synthetic task. Session hooks use a separate, smaller budget. Model usage also depends on client serialization and follow-up reads.
 
 ## Capability alignment
 
@@ -244,7 +244,7 @@ as the CLI invocation.
 Install from the main branch in a fresh marketplace with Python 3.11+ and `sqlite3`. Check that `canvas_open` and `canvas_focus` are advertised. The classic adapter also offers `canvas_brief` and `canvas_reflect`.
 
 ```powershell
-codex plugin marketplace add phenomenoner/Chatgpt-Codex-App-Plus --ref main
+codex plugin marketplace add phenomenoner/context-canvas --ref main
 codex plugin add context-canvas-codex@codex-app-plus
 codex plugin list
 ```

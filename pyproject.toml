@@ -1,7 +1,7 @@
 [project]
-name = "chatgpt-codex-app-plus-tools"
+name = "context-canvas-checks"
 version = "0.1.0"
-description = "Public-safety tooling for the ChatGPT Codex App Plus bundle"
+description = "Public repository checks for Context Canvas for Codex"
 requires-python = ">=3.11"
 license = "MIT"
 

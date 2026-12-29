@@ -1,73 +1,27 @@
 {
-  "schemaVersion": "codex-plus-public-sources.v1",
-  "components": [
-    {
-      "id": "context-canvas-codex",
-      "mode": "vendor",
-      "sourceRoot": "repository",
-      "source": "plugins/context-canvas-codex",
-      "destination": "plugins/context-canvas-codex",
-      "include": [
-        "*",
-        "**/*"
-      ],
-      "exclude": [
-        "**/__pycache__/**",
-        "**/*.pyc"
-      ]
-    },
-    {
-      "id": "smart-agentic-engineering-toolkit",
-      "mode": "pointer",
-      "canonicalUrl": "https://github.com/phenomenoner/smart-agentic-engineering-toolkit",
-      "version": "0.5.0+main.e64c60f",
-      "commit": "e64c60f946fb42289ffaabecd59660a4940c0826",
-      "license": "MIT"
-    },
-    {
-      "id": "operate-a2a-superhub",
-      "mode": "vendor",
-      "sourceRoot": "codex",
-      "source": "skills/operate-a2a-superhub",
-      "destination": "skills/operate-a2a-superhub",
-      "include": [
-        "SKILL.md",
-        "agents/*",
-        "agents/**/*",
-        "references/*",
-        "references/**/*",
-        "scripts/*",
-        "scripts/**/*"
-      ],
-      "exclude": [
-        "**/__pycache__/**",
-        "**/*.pyc",
-        ".a2a-superhub-install.json"
-      ]
-    },
-    {
-      "id": "baton-fanout-skill",
-      "mode": "pointer",
-      "canonicalUrl": "https://github.com/phenomenoner/baton-fanout-skill",
-      "version": "1.1.0",
-      "commit": "ed12ef2330309b93963f9a61bc5ee7de53cf0956",
-      "license": "MIT"
-    },
-    {
-      "id": "understand-anything",
-      "mode": "pointer",
-      "canonicalUrl": "https://github.com/Egonex-AI/Understand-Anything",
-      "version": "v2.7.3-97-g54754a6",
-      "commit": "54754a6f97051d1d76c8758353d8ea41afe502a6",
-      "license": "See upstream"
-    },
-    {
-      "id": "openai-skills",
-      "mode": "pointer",
-      "canonicalUrl": "https://github.com/openai/skills",
-      "version": "upstream-main-snapshot-2026-06-24",
-      "commit": "49f948faa9258a0c61caceaf225e179651397431",
-      "license": "See upstream"
-    }
+  "plugin": "plugins/context-canvas-codex",
+  "files": [
+    ".codex-plugin/plugin.json",
+    ".mcp.json",
+    "LICENSE",
+    "NOTICE",
+    "README.md",
+    "SECURITY.md",
+    "docs/AGENT_PROTOCOL.md",
+    "docs/SNAPSHOT_STORE_DESIGN.md",
+    "docs/TASKS.md",
+    "hooks/hooks.json",
+    "scripts/benchmark_context_canvas.py",
+    "scripts/canvas_goals.py",
+    "scripts/canvas_tasks.py",
+    "scripts/context_canvas.py",
+    "scripts/context_canvas_mcp.py",
+    "scripts/install_context_canvas_hook.py",
+    "scripts/test_canvas_tasks.py",
+    "scripts/test_context_canvas.py",
+    "skills/context-canvas-checkpoint/SKILL.md",
+    "skills/context-canvas-checkpoint/agents/openai.yaml",
+    "skills/context-canvas-reflection/SKILL.md",
+    "skills/context-canvas-reflection/agents/openai.yaml"
   ]
 }

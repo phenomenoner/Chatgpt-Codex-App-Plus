@@ -1,15 +1,22 @@
-# Contributing
+# Contributing to Context Canvas
 
-Contributions are welcome when they keep the bundle focused, public-safe, and easy to audit.
+Start with a reproducible task and the outcome you expected. Use synthetic data. Keep task databases, hook state, account details, prompts from real sessions and private evidence out of patches. Report sensitive findings through the [security process](SECURITY.md).
 
-Before opening a pull request:
+## Development
 
-1. Explain the reusable user outcome and why a direct link is insufficient.
-2. Preserve upstream attribution and prefer a pointer when a canonical public source exists.
-3. Add source files only through the explicit manifest; never mirror a personal tool directory.
-4. Run `python -m unittest discover -s tests -v` and `python scripts/public_sync.py validate`.
-5. Read the complete public diff for private paths, identities, credentials, internal shorthand, stale claims, and licensing changes.
+Use Python 3.11 or later with SQLite. The plugin and its tests use the standard library. Run the smallest relevant check as you work. For a packaging change, run these commands from the repository root.
 
-Scanner or manifest authority changes require focused tests that first demonstrate the unsafe or incomplete behavior. A passing scanner is necessary but does not replace human review of public prose and provenance.
+```sh
+python -B -m unittest discover -s tests -v
+python -B -W error::ResourceWarning -I plugins/context-canvas-codex/scripts/test_context_canvas.py
+python -B scripts/public_sync.py validate
+git diff --check
+```
 
-Keep commits small and describe behavior rather than private milestone names. By contributing, you agree that your original contribution may be distributed under this repository's MIT License.
+When changing files inside `plugins/context-canvas-codex`, first review the entire plugin diff. For added, renamed or removed files, update the sorted [package allowlist](manifest/public-sources.json) explicitly. Then run `python -B scripts/public_sync.py lock` and review `manifest/public-lock.json` before validating again. The command records normalized UTF-8 sizes and SHA-256 digests. The old export command has been retired. The checker reads only this checkout. Do not suppress scanner findings for credentials or private paths.
+
+## User-facing changes
+
+Keep the [Traditional Chinese](README.md) and [English](README.en.md) instructions consistent. Check the install commands in a clean profile and preserve the stable marketplace identity for existing installations. For website changes, preview `pages/index.html`, try the three handoff scenarios, verify the copy fallback and test a narrow viewport. Keep measurement claims tied to the version and fixture in `pages/measurements.json`.
+
+Document compatibility limits and evidence for behavior changes. Keep commits focused and preserve [attribution](NOTICE.md).

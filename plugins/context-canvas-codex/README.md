@@ -2,9 +2,9 @@
 
 **Pick up any task, even in the middle of a conversation.** Context Canvas 0.11 lets a Codex agent start a local task from a goal, park a detour, resume an exact revision and review another agent’s result. Independent tasks work without hooks, a project marker or a pre-existing ID.
 
-[![A red thread from a stack of historical records to one handoff card](https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/releases/download/context-canvas-codex-v0.8.0/context-canvas-handoff.png)](https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-canvas/)
+[![A red thread from a stack of historical records to one handoff card](https://github.com/phenomenoner/context-canvas/releases/download/context-canvas-codex-v0.8.0/context-canvas-handoff.png)](https://phenomenoner.github.io/context-canvas/)
 
-[Task guide](docs/TASKS.md) · [Optional project previews](docs/AGENT_PROTOCOL.md#enable-a-project) · [Classic packet format](docs/AGENT_PROTOCOL.md#decode-a-packet) · [Measure context size](https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-canvas/#measure)
+[Task guide](docs/TASKS.md) · [Optional project previews](docs/AGENT_PROTOCOL.md#enable-a-project) · [Classic packet format](docs/AGENT_PROTOCOL.md#decode-a-packet) · [Measure context size](https://phenomenoner.github.io/context-canvas/#measure)
 
 For a long task, add `watch` to keep the original goals visible as evidence arrives. A partial check or a new idea leaves unrelated commitments open. [See examples and the optional in-turn reminder](docs/TASKS.md#check-commitments-while-working).
 
@@ -15,7 +15,7 @@ The agent can start a local map without waiting for a request when decisions, de
 Use Codex with plugin and MCP support and Python 3.11 or later with the standard `sqlite3` module. For a new marketplace registration use the current main branch. If this marketplace is already configured, check its source and revision before updating.
 
 ```powershell
-codex plugin marketplace add phenomenoner/Chatgpt-Codex-App-Plus --ref main
+codex plugin marketplace add phenomenoner/context-canvas --ref main
 codex plugin add context-canvas-codex@codex-app-plus
 codex plugin list
 ```

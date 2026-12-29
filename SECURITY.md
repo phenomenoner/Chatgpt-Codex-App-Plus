@@ -8,7 +8,7 @@ Include the affected file or component, impact, reproduction conditions, and a m
 
 ## Public-data boundary
 
-This repository is designed to contain reusable instructions, plugin source, scripts, examples, manifests, and public documentation only. Authentication, sessions, canvas data, evidence targets, memories, logs, attachments, private configuration, local plugin caches, and connector data are out of scope. If such material appears, treat it as an incident even when the credential seems expired.
+This repository contains the Context Canvas plugin, tests, development tools and public documentation. Authentication, sessions, canvas data, evidence targets, memories, logs, attachments, private configuration, local plugin caches, and connector data are out of scope. If such material appears, treat it as an incident even when the credential seems expired.
 
 Independent tasks can start without a hook. By default, clients under the same local account and data root share a personal space. A task ID selects a record. It confers no access rights. Review the goal and selected text before handing a packet to another client. [Task storage and assignment limits](plugins/context-canvas-codex/SECURITY.md#independent-tasks) explain the isolation boundary.
 
@@ -36,7 +36,6 @@ running as the same user.
 
 ## Supported versions
 
-Security fixes for Context Canvas target the latest `context-canvas-codex-v*`
-component release and the default branch. Older component tags are not
-guaranteed to receive backports. Pointer-only dependencies follow their
-upstream security and support policies.
+Security fixes target the default branch and the latest `context-canvas-codex-v*`
+release. Earlier releases may require an upgrade. The [plugin security guide](plugins/context-canvas-codex/SECURITY.md)
+describes local storage, exports and the limits of hook permissions.

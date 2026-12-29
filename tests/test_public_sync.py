@@ -1,279 +1,147 @@
+"""Check the only allowed package boundary and publication failures offline."""
+
 import json
+import os
+import shutil
+from pathlib import Path
 import subprocess
 import sys
-import tempfile
+from tempfile import TemporaryDirectory
 import unittest
-from pathlib import Path
+
+from scripts import public_sync as release
 
 
-SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "public_sync.py"
-
-
-class PublicSyncTests(unittest.TestCase):
+class PublicationTests(unittest.TestCase):
     def setUp(self):
-        self.tempdir = tempfile.TemporaryDirectory()
-        self.root = Path(self.tempdir.name)
-        self.repo = self.root / "repo"
-        self.codex = self.root / "codex"
-        self.agents = self.root / "agents"
-        self.plugins = self.root / "plugins"
-        (self.repo / "manifest").mkdir(parents=True)
-        (self.codex / "skills" / "sample").mkdir(parents=True)
-        self.agents.mkdir()
-        self.plugins.mkdir()
-        (self.codex / "skills" / "sample" / "SKILL.md").write_text(
-            "---\nname: sample\ndescription: Safe sample.\n---\n\n# Sample\n",
-            encoding="utf-8",
+        scratch = TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.outer = Path(scratch.name)
+        self.root = self.outer / "checkout"
+        self.plugin = self.root / release.PACKAGE
+        self.lock = self.root / release.LOCK
+        self.sources = self.root / "manifest/public-sources.json"
+        for name in [".codex-plugin/plugin.json", ".mcp.json", "hooks/hooks.json", "NOTICE", "LICENSE"]:
+            f = self.plugin / name
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text("{}" if name.endswith(".json") else "Original", encoding="utf-8")
+        self.allow_package_files()
+        self.assertTrue(release.check(self.root, refresh=True)["valid"])
+        self.original = self.lock.read_bytes()
+
+    def allow_package_files(self):
+        names = sorted(p.relative_to(self.plugin).as_posix() for p in self.plugin.rglob("*") if p.is_file())
+        self.sources.parent.mkdir(exist_ok=True)
+        self.sources.write_text(json.dumps({"plugin": release.PACKAGE.as_posix(), "files": names}),
+                                encoding="utf-8")
+
+    def test_lock_cannot_adopt_unknown_files_or_a_changed_source(self):
+        item = self.plugin / "unreviewed.md"
+        item.write_text("Not approved", encoding="utf-8")
+        self.rejected()
+        item.unlink()
+        self.sources.write_text(json.dumps({"plugin": "../external", "files": []}), encoding="utf-8")
+        self.rejected()
+
+    def rejected(self):
+        for refresh in (False, True):
+            self.assertFalse(release.check(self.root, refresh=refresh)["valid"])
+            self.assertEqual(self.lock.read_bytes(), self.original)
+
+    def test_lock_covers_only_product_and_validation_is_read_only(self):
+        self.assertTrue(release.check(self.root)["valid"])
+        (self.root / "README.md").write_text("Public docs", encoding="utf-8")
+        self.assertTrue(release.check(self.root)["valid"])
+        files = json.loads(self.original)["files"]
+        self.assertEqual(len(files), 5)
+        self.assertTrue(all(row["path"].startswith("plugins/context-canvas-codex/") for row in files))
+        for op in ("add", "change", "remove"):
+            new = self.plugin / "example.md"
+            if op == "remove":
+                new.unlink()
+            else:
+                new.write_text(op, encoding="utf-8")
+            self.allow_package_files()
+            before = self.lock.read_bytes()
+            self.assertFalse(release.check(self.root)["valid"])
+            self.assertEqual(self.lock.read_bytes(), before)
+            self.assertTrue(release.check(self.root, refresh=True)["valid"])
+            self.assertTrue(release.check(self.root)["valid"])
+
+    def test_host_home_cannot_be_imported(self):
+        extra = self.outer / "codex/skills/example"
+        extra.mkdir(parents=True)
+        private = extra / "private.md"
+        private.write_text("local-only", encoding="utf-8")
+        cli = self.root / "scripts/public_sync.py"
+        cli.parent.mkdir()
+        shutil.copyfile(release.__file__, cli)
+        result = subprocess.run(
+            [sys.executable, "-IB", str(cli), "sync", "--apply"],
+            cwd=self.root, env={**os.environ, "CODEX_HOME": str(self.outer / "codex")},
+            text=True, capture_output=True, check=False,
         )
-        self.manifest = self.repo / "manifest" / "public-sources.json"
-        self._write_manifest()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("invalid choice", result.stderr)
+        self.assertEqual(private.read_text(encoding="utf-8"), "local-only")
+        self.assertFalse((self.root / "skills").exists())
+        self.assertEqual(self.lock.read_bytes(), self.original)
 
-    def tearDown(self):
-        self.tempdir.cleanup()
+    def test_api_keys_and_credentials_never_reach_lock(self):
+        for target in [self.root / "notes.md", self.plugin / "example.md"]:
+            for secret in ["gho_" + "X" * 30, "Bearer " + "A" * 24, "password" + ' = "bad-value"']:
+                with self.subTest(target=target.name, kind=secret[:3]):
+                    target.write_text(secret, encoding="utf-8")
+                    self.allow_package_files()
+                    self.rejected()
+                    target.unlink()
 
-    def _write_manifest(self, source="skills/sample", include=None):
-        value = {
-            "schemaVersion": "codex-plus-public-sources.v1",
-            "components": [
-                {
-                    "id": "sample",
-                    "mode": "vendor",
-                    "sourceRoot": "codex",
-                    "source": source,
-                    "destination": "skills/sample",
-                    "include": include or ["SKILL.md"],
-                    "exclude": [],
-                },
-                {
-                    "id": "upstream-only",
-                    "mode": "pointer",
-                    "canonicalUrl": "https://example.com/upstream",
-                    "version": "v1.0.0",
-                    "commit": "a" * 40,
-                    "license": "MIT",
-                },
-            ],
-        }
-        self.manifest.write_text(json.dumps(value), encoding="utf-8")
+    def test_private_file_types_and_invalid_json(self):
+        for path, payload in [(".env", b"local"), ("example.json", b"{"), ("sample.key", b"private"),
+                              ("broken.md", bytes([0xff])), ("binary.txt", bytes([0])),
+                              ("logs/notes.md", b"private")]:
+            with self.subTest(path=path):
+                file = self.root / path
+                file.parent.mkdir(exist_ok=True)
+                file.write_bytes(payload)
+                self.rejected()
+                file.unlink()
 
-    def _run(self, command, *extra):
-        return subprocess.run(
-            [
-                sys.executable,
-                str(SCRIPT),
-                command,
-                "--repo-root",
-                str(self.repo),
-                *( ["--manifest", str(self.manifest), "--codex-home", str(self.codex), "--agents-home", str(self.agents), "--plugins-home", str(self.plugins)] if command == "sync" else [] ),
-                *extra,
-            ],
-            text=True,
-            capture_output=True,
-            check=False,
-        )
+    def test_cannot_add_a_second_plugin_or_a_standalone_skill(self):
+        for folder in ["plugins/another", "skills/local"]:
+            with self.subTest(folder=folder):
+                extra = self.root / folder
+                extra.mkdir(parents=True)
+                file = extra / "docs.md"
+                file.write_text("Example", encoding="utf-8")
+                self.rejected()
+                file.unlink()
+                extra.rmdir()
 
-    def test_apply_copies_only_allowlisted_files_and_generates_lock(self):
-        (self.codex / "skills" / "sample" / "private-note.txt").write_text(
-            "This unlisted file must stay local.", encoding="utf-8"
-        )
-        result = self._run("sync", "--apply")
+    def test_required_plugin_files_are_not_optional(self):
+        (self.plugin / ".mcp.json").unlink()
+        self.rejected()
 
-        self.assertEqual(result.returncode, 0, result.stderr or result.stdout)
-        self.assertTrue((self.repo / "skills" / "sample" / "SKILL.md").is_file())
-        self.assertFalse(
-            (self.repo / "skills" / "sample" / "private-note.txt").exists()
-        )
-        lock = json.loads(
-            (self.repo / "manifest" / "public-lock.json").read_text(encoding="utf-8")
-        )
-        self.assertEqual(lock["files"][0]["path"], "skills/sample/SKILL.md")
-        self.assertEqual(lock["pointers"][0]["id"], "upstream-only")
+    def test_symlinks_are_rejected_without_reading_the_target(self):
+        target = self.outer / "unpublished"
+        target.mkdir()
+        link = self.plugin / "linked"
+        try:
+            link.symlink_to(target, target_is_directory=True)
+        except OSError as exc:
+            self.skipTest(f"Directory links unavailable on this host ({exc.errno})")
+        with self.assertRaisesRegex(release.SyncError, "Linked paths"):
+            release.check(self.root, refresh=True)
+        self.assertEqual(self.lock.read_bytes(), self.original)
 
-    def test_secret_in_allowlisted_source_fails_closed(self):
-        fixture_path = self.codex / "skills" / "sample" / "secret.txt"
-        fixture_path.write_text(
-            "access_token = " + "gho_" + "a" * 36, encoding="utf-8"
-        )
-        self._write_manifest(include=["*"])
-        result = self._run("sync", "--apply")
-
-        self.assertEqual(result.returncode, 2)
-        payload = json.loads(result.stdout)
-        self.assertFalse(payload["valid"])
-        self.assertTrue(any("token" in error.lower() for error in payload["errors"]))
-        self.assertFalse((self.repo / "skills" / "sample" / "secret.txt").exists())
-
-    def test_source_path_escape_is_rejected(self):
-        self._write_manifest(source="../outside")
-        result = self._run("sync", "--apply")
-
-        self.assertEqual(result.returncode, 2)
-        payload = json.loads(result.stdout)
-        self.assertTrue(any("escapes" in error for error in payload["errors"]))
-
-    def test_validate_detects_locked_file_drift(self):
-        applied = self._run("sync", "--apply")
-        self.assertEqual(applied.returncode, 0, applied.stderr or applied.stdout)
-        (self.repo / "skills" / "sample" / "SKILL.md").write_text(
-            "drift\n", encoding="utf-8"
-        )
-        result = self._run("validate")
-
-        self.assertEqual(result.returncode, 1)
-        payload = json.loads(result.stdout)
-        self.assertTrue(any("drifted" in error for error in payload["errors"]))
-
-    def test_plugin_source_root_is_explicitly_vendored_and_extra_files_fail_validation(self):
-        source = self.plugins / "sample-plugin"
-        (source / ".codex-plugin").mkdir(parents=True)
-        (source / ".codex-plugin" / "plugin.json").write_text(
-            json.dumps(
-                {
-                    "name": "sample-plugin",
-                    "version": "1.0.0",
-                    "description": "Safe local test plugin",
-                }
-            ),
-            encoding="utf-8",
-        )
-        self.manifest.write_text(
-            json.dumps(
-                {
-                    "schemaVersion": "codex-plus-public-sources.v1",
-                    "components": [
-                        {
-                            "id": "sample-plugin",
-                            "mode": "vendor",
-                            "sourceRoot": "plugins",
-                            "source": "sample-plugin",
-                            "destination": "plugins/sample-plugin",
-                            "include": ["*", "**/*"],
-                            "exclude": [],
-                        }
-                    ],
-                }
-            ),
-            encoding="utf-8",
-        )
-
-        applied = self._run("sync", "--apply")
-
-        self.assertEqual(applied.returncode, 0, applied.stderr or applied.stdout)
-        copied = self.repo / "plugins" / "sample-plugin" / ".codex-plugin" / "plugin.json"
-        self.assertTrue(copied.is_file())
-        (self.repo / "plugins" / "sample-plugin" / "untracked.txt").write_text(
-            "not in the generated lock", encoding="utf-8"
-        )
-
-        validated = self._run("validate")
-
-        self.assertEqual(validated.returncode, 1)
-        payload = json.loads(validated.stdout)
-        self.assertTrue(any("Untracked vendor files" in error for error in payload["errors"]))
-
-    def test_unlisted_skill_directory_still_fails_lock_validation(self):
-        applied = self._run("sync", "--apply")
-        self.assertEqual(applied.returncode, 0, applied.stderr or applied.stdout)
-        unlisted = self.repo / "skills" / "not-in-manifest"
-        unlisted.mkdir(parents=True)
-        (unlisted / "SKILL.md").write_text(
-            "---\nname: unlisted\ndescription: Must not bypass the lock.\n---\n",
-            encoding="utf-8",
-        )
-
-        validated = self._run("validate")
-
-        self.assertEqual(validated.returncode, 1)
-        payload = json.loads(validated.stdout)
-        self.assertTrue(any("Untracked vendor files" in error for error in payload["errors"]))
-
-    def _write_repository_plugin_manifest(self, source="plugins/sample-plugin"):
-        plugin = self.repo / "plugins" / "sample-plugin"
-        (plugin / ".codex-plugin").mkdir(parents=True)
-        (plugin / ".codex-plugin" / "plugin.json").write_text(
-            json.dumps({"name": "sample-plugin", "version": "0.7.0"}) + "\n",
-            encoding="utf-8",
-            newline="\n",
-        )
-        self.manifest.write_text(
-            json.dumps(
-                {
-                    "schemaVersion": "codex-plus-public-sources.v1",
-                    "components": [
-                        {
-                            "id": "sample-plugin",
-                            "mode": "vendor",
-                            "sourceRoot": "repository",
-                            "source": source,
-                            "destination": "plugins/sample-plugin",
-                            "include": ["*", "**/*"],
-                            "exclude": [],
-                        }
-                    ],
-                }
-            ),
-            encoding="utf-8",
-        )
-        return plugin
-
-    def test_repository_source_preserves_maintained_plugin_over_older_local_copy(self):
-        plugin = self._write_repository_plugin_manifest()
-        (plugin / "reflection.md").write_text(
-            "Current safeguards.\n", encoding="utf-8", newline="\n"
-        )
-        legacy = self.plugins / "sample-plugin" / ".codex-plugin"
-        legacy.mkdir(parents=True)
-        (legacy / "plugin.json").write_text(
-            json.dumps({"name": "sample-plugin", "version": "0.4.0"}),
-            encoding="utf-8",
-        )
-        before = {
-            path.relative_to(plugin): path.read_bytes()
-            for path in plugin.rglob("*") if path.is_file()
-        }
-
-        applied = self._run("sync", "--apply")
-
-        self.assertEqual(applied.returncode, 0, applied.stderr or applied.stdout)
-        after = {
-            path.relative_to(plugin): path.read_bytes()
-            for path in plugin.rglob("*") if path.is_file()
-        }
-        self.assertEqual(before, after)
-        validated = self._run("validate")
-        self.assertEqual(validated.returncode, 0, validated.stderr or validated.stdout)
-        repeated = self._run("sync")
-        self.assertEqual(repeated.returncode, 0, repeated.stderr or repeated.stdout)
-        self.assertTrue(json.loads(repeated.stdout)["inSync"])
-
-    def test_repository_source_path_escape_is_rejected(self):
-        self._write_repository_plugin_manifest(source="../outside")
-
-        result = self._run("sync", "--apply")
-
-        self.assertEqual(result.returncode, 2)
-        self.assertTrue(
-            any("escapes" in error for error in json.loads(result.stdout)["errors"])
-        )
-        self.assertFalse((self.repo / "manifest" / "public-lock.json").exists())
-
-    def test_repository_source_credentials_cannot_rewrite_lock(self):
-        plugin = self._write_repository_plugin_manifest()
-        applied = self._run("sync", "--apply")
-        self.assertEqual(applied.returncode, 0, applied.stderr or applied.stdout)
-        lock = self.repo / "manifest" / "public-lock.json"
-        before = lock.read_bytes()
-        (plugin / "unsafe.md").write_text(
-            "access_token = " + "gho_" + "a" * 36, encoding="utf-8"
-        )
-
-        result = self._run("sync", "--apply")
-
-        self.assertEqual(result.returncode, 2)
-        self.assertTrue(
-            any("token" in error.lower() for error in json.loads(result.stdout)["errors"])
-        )
-        self.assertEqual(lock.read_bytes(), before)
+    def test_newlines_are_portable_and_require_explicit_refresh_for_text_changes(self):
+        file = self.plugin / "NOTICE"
+        file.write_bytes(b"text" + bytes([13, 10]))
+        self.assertTrue(release.check(self.root, refresh=True)["valid"])
+        file.write_bytes(b"text" + bytes([10]))
+        self.assertTrue(release.check(self.root)["valid"])
+        file.write_bytes(b"other")
+        self.assertFalse(release.check(self.root)["valid"])
 
 
 if __name__ == "__main__":

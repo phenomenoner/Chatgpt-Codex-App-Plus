@@ -1,12 +1,12 @@
 {
   "name": "context-canvas-codex",
-  "version": "0.11.0+codex.202612291644",
+  "version": "0.11.0+codex.202612291756",
   "description": "Start independent tasks, track evidence for original goals during long work, hand off a brief and review contributions from other agents.",
   "author": {
     "name": "phenomenoner"
   },
-  "homepage": "https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-canvas/",
-  "repository": "https://github.com/phenomenoner/Chatgpt-Codex-App-Plus",
+  "homepage": "https://phenomenoner.github.io/context-canvas/",
+  "repository": "https://github.com/phenomenoner/context-canvas",
   "license": "MIT",
   "keywords": [
     "agent-memory",

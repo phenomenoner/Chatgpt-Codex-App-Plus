@@ -15,6 +15,7 @@ class PluginMarketplaceContractTests(unittest.TestCase):
 
         self.assertEqual(marketplace["name"], "codex-app-plus")
         entries = {entry["name"]: entry for entry in marketplace["plugins"]}
+        self.assertEqual(len(marketplace["plugins"]), 1)
         entry = entries["context-canvas-codex"]
         self.assertEqual(entry["policy"]["installation"], "AVAILABLE")
 
@@ -29,6 +30,8 @@ class PluginMarketplaceContractTests(unittest.TestCase):
             (plugin_root / ".codex-plugin" / "plugin.json").read_text(encoding="utf-8")
         )
         self.assertEqual(manifest["name"], "context-canvas-codex")
+        self.assertEqual(manifest["repository"], "https://github.com/phenomenoner/context-canvas")
+        self.assertEqual(manifest["homepage"], "https://phenomenoner.github.io/context-canvas/")
         base_version, separator, build_metadata = manifest["version"].partition("+")
         self.assertEqual(base_version, "0.11.0")
         self.assertEqual(separator, "+")
@@ -58,7 +61,7 @@ class PluginMarketplaceContractTests(unittest.TestCase):
         self.assertEqual(json.loads(result.stdout)["result"]["serverInfo"]["version"], version)
         skill = (root / "skills/context-canvas-checkpoint/SKILL.md").read_text(encoding="utf-8")
         self.assertIn(f'  version: "{version}"', skill.split("---", 2)[1].splitlines())
-        page = (ROOT / "pages/context-canvas/index.html").read_text(encoding="utf-8")
+        page = (ROOT / "pages/index.html").read_text(encoding="utf-8")
         self.assertIn(f'"softwareVersion": "{version}"', page)
         self.assertIn(f"安裝 {version}", page)
 

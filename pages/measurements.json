@@ -3,7 +3,7 @@
   "version": "0.8.0",
   "fixture": "Synthetic offline import task in Traditional Chinese with 1, 12, 64 or 128 nodes.",
   "procedure": "python -B -I plugins/context-canvas-codex/scripts/benchmark_context_canvas.py --agent samples",
-  "source": "https://github.com/phenomenoner/Chatgpt-Codex-App-Plus/blob/context-canvas-codex-v0.8.0/plugins/context-canvas-codex/scripts/benchmark_context_canvas.py",
+  "source": "https://github.com/phenomenoner/context-canvas/blob/context-canvas-codex-v0.8.0/plugins/context-canvas-codex/scripts/benchmark_context_canvas.py",
   "tokenizer": "o200k_base",
   "vocabulary_sha256": "446a9538cb6c348e3516120d7c08b09f57c36495e2acfffe59a5bf8b0cfb1a2d",
   "scope": "Lengths of one response text. Restore includes the lifecycle binding and trust warning. Excludes tool definitions, request and transport overhead, repeated representations, and follow-up retrieval. These projections have different information content and do not predict conversation cost.",

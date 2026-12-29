@@ -207,7 +207,7 @@ that resolving a blocker updates its dependent, that the selective carry count
 matches its preview and that a new question can be recorded without changing
 the predecessor. It makes no provider calls and measures no billed usage.
 
-To check the published [measurements](https://phenomenoner.github.io/Chatgpt-Codex-App-Plus/context-canvas/measurements.json), run the following Python snippet from the plugin root in an environment that already has [tiktoken](https://github.com/openai/tiktoken) and the `o200k_base` encoding. This optional counting step is separate from the standard-library plugin.
+To check the published [measurements](https://phenomenoner.github.io/context-canvas/measurements.json), run the following Python snippet from the plugin root in an environment that already has [tiktoken](https://github.com/openai/tiktoken) and the `o200k_base` encoding. This optional counting step is separate from the standard-library plugin.
 
 ```python
 import json

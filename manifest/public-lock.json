@@ -1,233 +1,115 @@
 {
   "files": [
     {
-      "bytes": 1642,
-      "componentId": "context-canvas-codex",
+      "bytes": 1611,
       "path": "plugins/context-canvas-codex/.codex-plugin/plugin.json",
-      "sha256": "177db10a5bae0cbc19ee42fb195d060938700bc8e4b7e7fdd4186b4557155af6"
+      "sha256": "89c2f9b367d39ed7abeb4a47ca525334f9a71ac886a81c94eb5a2f5415de65dd"
     },
     {
       "bytes": 358,
-      "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/.mcp.json",
       "sha256": "b564e90eac442b5d929c30b4381940bd1d4d781e93f721390f3f4871c81f8066"
     },
     {
       "bytes": 1090,
-      "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/LICENSE",
       "sha256": "2acc871f5348a76c48727b3091b00d810927ac8d92d878999c2934be887e032a"
     },
     {
       "bytes": 627,
-      "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/NOTICE",
       "sha256": "14fc5530a71e04722a9e72a9177723fe0443eb3f639f60d36d87cd4a2d4e8ab3"
     },
     {
-      "bytes": 23519,
-      "componentId": "context-canvas-codex",
+      "bytes": 23457,
       "path": "plugins/context-canvas-codex/README.md",
-      "sha256": "79fdf0db2b589e008d47abc75de5a66219bacb3aa4df6ff57efcfe8bbabf5651"
+      "sha256": "0eb2592298e7a87e49c811194bb948912c1957372dfaf1ae09ad19957a97e09e"
     },
     {
       "bytes": 17111,
-      "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/SECURITY.md",
       "sha256": "0ff0e0246b67eca767c694a63504cedc07338f5afb0271c985220125f910bc8d"
     },
     {
-      "bytes": 17383,
-      "componentId": "context-canvas-codex",
+      "bytes": 17360,
       "path": "plugins/context-canvas-codex/docs/AGENT_PROTOCOL.md",
-      "sha256": "9e57e5fc0828c5d319afeaf583d573fc6cd5ac0a5cde99c2379516e5c6b0597c"
+      "sha256": "a7e27956407ff7c2e55bc2c0c4b034ec5818c24ca5a0c5655de15c8b18b03bf4"
     },
     {
       "bytes": 13786,
-      "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/docs/SNAPSHOT_STORE_DESIGN.md",
       "sha256": "b01d18cb6425910b556b470b0e598226089e4c7f23ea482bf5f87d3d187abb90"
     },
     {
       "bytes": 17503,
-      "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/docs/TASKS.md",
       "sha256": "665f35c96875d4518cd878bb8ee16d16b906498f8cfd65049057d15997ee210a"
     },
     {
       "bytes": 1555,
-      "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/hooks/hooks.json",
       "sha256": "79824a1326c6b0b87a79f640fad00700b27829cc2b4d8cf88529844c2660d3d9"
     },
     {
       "bytes": 17428,
-      "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/scripts/benchmark_context_canvas.py",
       "sha256": "f527715625b02a8cd2a5dd94cfeebd6b29df11bac94b5982e2861ad74521228d"
     },
     {
       "bytes": 13856,
-      "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/scripts/canvas_goals.py",
       "sha256": "caf563b44afcd904caaa0377d49746c72d72e5928490b17c53b7ae345d21b880"
     },
     {
       "bytes": 49410,
-      "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/scripts/canvas_tasks.py",
       "sha256": "4ae3c83249a90335845ca7ed8c4eb1131d67e0601a20e37833ff959d86114dbd"
     },
     {
       "bytes": 295458,
-      "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/scripts/context_canvas.py",
       "sha256": "862652211b2beebc41b48f51306a523a41b192e9f5e1bbf100fd6dab1756a43d"
     },
     {
       "bytes": 30985,
-      "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/scripts/context_canvas_mcp.py",
       "sha256": "f7ec2ae1a6c5bcbceb6a49ffee7393595a992f82ab821e77f542fca5f146dec1"
     },
     {
       "bytes": 32019,
-      "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/scripts/install_context_canvas_hook.py",
       "sha256": "918b7d097546528edec82fe2de16e6c05f5ec408255dab69dd1f8cc16f46722d"
     },
     {
       "bytes": 46952,
-      "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/scripts/test_canvas_tasks.py",
       "sha256": "3bf62e5c898e08ab180b3311280bf1f3ebb706f5d93583cd950127249a6a1711"
     },
     {
       "bytes": 258125,
-      "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/scripts/test_context_canvas.py",
       "sha256": "37c1ba098554a934263bf01993273cd9229c6b94ee0134cd6fd068777f10bcff"
     },
     {
       "bytes": 7275,
-      "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/skills/context-canvas-checkpoint/SKILL.md",
       "sha256": "00318512f001e35ffb6b4e056a8b6d8bd7ebbeedcd57511950250f4960b4120b"
     },
     {
       "bytes": 521,
-      "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/skills/context-canvas-checkpoint/agents/openai.yaml",
       "sha256": "bfe5dc9fbe5984b770be7cf04d7ab555b1f70d5badceaf284d7a9b7a3fc455b4"
     },
     {
       "bytes": 4084,
-      "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/skills/context-canvas-reflection/SKILL.md",
       "sha256": "e73db702a851709daad985719ea84e26539ebb2dfd694a594405c80e3586946c"
     },
     {
       "bytes": 320,
-      "componentId": "context-canvas-codex",
       "path": "plugins/context-canvas-codex/skills/context-canvas-reflection/agents/openai.yaml",
       "sha256": "748ae0dba8400db84b064bbaf25bb4c8a010d7803c4a2b36d62e211169f0074f"
-    },
-    {
-      "bytes": 7244,
-      "componentId": "operate-a2a-superhub",
-      "path": "skills/operate-a2a-superhub/SKILL.md",
-      "sha256": "38ffd3df1cde11397d99070de3e69da06d4a86a6eb67706c628531490c351598"
-    },
-    {
-      "bytes": 225,
-      "componentId": "operate-a2a-superhub",
-      "path": "skills/operate-a2a-superhub/agents/openai.yaml",
-      "sha256": "a109026110e8fc91194e4818f34593454d224b6c8310dd4813ddb176d5ac8b1f"
-    },
-    {
-      "bytes": 5231,
-      "componentId": "operate-a2a-superhub",
-      "path": "skills/operate-a2a-superhub/references/capabilities-and-versions.md",
-      "sha256": "d065dd2be5ddee39f572fb78b6160950e883cddc9a0a5d1629a2dbc636e45b0e"
-    },
-    {
-      "bytes": 1191,
-      "componentId": "operate-a2a-superhub",
-      "path": "skills/operate-a2a-superhub/references/compatibility.json",
-      "sha256": "a40b839daed75c2a1d4418e1e43d14cd819841038b45e69dbb4575635c8ea41e"
-    },
-    {
-      "bytes": 4100,
-      "componentId": "operate-a2a-superhub",
-      "path": "skills/operate-a2a-superhub/references/security-and-approval.md",
-      "sha256": "11eb57c1fa25f04f8347b95349719cda4b4d9e5a3f4132007948204c1320d2a5"
-    },
-    {
-      "bytes": 3703,
-      "componentId": "operate-a2a-superhub",
-      "path": "skills/operate-a2a-superhub/references/troubleshooting.md",
-      "sha256": "774aff667bc609899bb722cd45c872b14ff4b4a59a18e986c8eb7c6f912a4ea4"
-    },
-    {
-      "bytes": 14066,
-      "componentId": "operate-a2a-superhub",
-      "path": "skills/operate-a2a-superhub/references/workflows.md",
-      "sha256": "615dc0efce5b680dbba3e991aa22c41838021f6628a63b3a8165f1c272d2d131"
-    },
-    {
-      "bytes": 6645,
-      "componentId": "operate-a2a-superhub",
-      "path": "skills/operate-a2a-superhub/scripts/bootstrap_local.py",
-      "sha256": "7d006844e01146ee2d71aad42cfc75499d785e41029a6f1f375db9feb52b629e"
-    },
-    {
-      "bytes": 4571,
-      "componentId": "operate-a2a-superhub",
-      "path": "skills/operate-a2a-superhub/scripts/doctor.py",
-      "sha256": "c6983a0ff9ea0c5e9ba541fefac7c10db718b49328df31be72c5d1e2e7788dc1"
-    },
-    {
-      "bytes": 5499,
-      "componentId": "operate-a2a-superhub",
-      "path": "skills/operate-a2a-superhub/scripts/launch_mcp.py",
-      "sha256": "8a8002026ed2d69b8a08fe1a0795dccbf5ed8fe1351835acfaf61508db5a1187"
-    },
-    {
-      "bytes": 4984,
-      "componentId": "operate-a2a-superhub",
-      "path": "skills/operate-a2a-superhub/scripts/smoke.py",
-      "sha256": "f0a6f9ab00afad2cef890090e5b2cfe326930a8b974f39b3faf9d0d6f45eaf69"
     }
   ],
-  "pointers": [
-    {
-      "canonicalUrl": "https://github.com/phenomenoner/baton-fanout-skill",
-      "commit": "ed12ef2330309b93963f9a61bc5ee7de53cf0956",
-      "id": "baton-fanout-skill",
-      "license": "MIT",
-      "version": "1.1.0"
-    },
-    {
-      "canonicalUrl": "https://github.com/openai/skills",
-      "commit": "49f948faa9258a0c61caceaf225e179651397431",
-      "id": "openai-skills",
-      "license": "See upstream",
-      "version": "upstream-main-snapshot-2026-06-24"
-    },
-    {
-      "canonicalUrl": "https://github.com/phenomenoner/smart-agentic-engineering-toolkit",
-      "commit": "e64c60f946fb42289ffaabecd59660a4940c0826",
-      "id": "smart-agentic-engineering-toolkit",
-      "license": "MIT",
-      "version": "0.5.0+main.e64c60f"
-    },
-    {
-      "canonicalUrl": "https://github.com/Egonex-AI/Understand-Anything",
-      "commit": "54754a6f97051d1d76c8758353d8ea41afe502a6",
-      "id": "understand-anything",
-      "license": "See upstream",
-      "version": "v2.7.3-97-g54754a6"
-    }
-  ],
-  "schemaVersion": "codex-plus-public-lock.v1"
+  "schemaVersion": "context-canvas-package.v1"
 }

@@ -54,7 +54,8 @@ figcaption { font-size: .8rem; margin-top: .6rem; color: var(--soft); text-align
 .chapter { padding-block: clamp(3.5rem, 6vw, 5rem); }
 #handoff { border-top: 1px solid var(--line); }
 h2 + p, h3 + p, p + p { margin-top: 1.15rem; }
-.walk { display: grid; grid-template-columns: 34fr 66fr; gap: 6%; margin-block: 2.25rem; }
+.walk { display: grid; grid-template-columns: minmax(0, 34fr) minmax(0, 66fr); gap: 6%; margin-block: 2.25rem; }
+.steps[hidden] { display: none; }
 .steps { display: flex; flex-direction: column; }
 .steps button { display: flex; align-items: center; text-align: left; font-size: 1.08rem; padding: 1.05rem .2rem; gap: 1rem; color: var(--soft); border-bottom: 1px solid var(--line); }
 .steps span { font-family: Georgia, serif; font-size: 1.2em; font-style: italic; }
@@ -122,6 +123,9 @@ footer p { margin-right: auto; }
   .steps { flex-direction: row; gap: .7rem; margin-bottom: 1rem; }
   .steps button { display: block; flex: 1; font-size: .91rem; line-height: 1.43; text-align: center; }
   .steps span { display: block; margin-bottom: .2em; }
+  .steps button, .steps button[aria-pressed="true"] { padding-block: .6rem; }
+  .steps button[aria-pressed="true"] { padding-bottom: calc(.6rem - 2px); }
+  #demo-title span { display: inline-block; }
   table { font-size: .92rem; }
   .chapter { padding-block: 2.9rem; }
   footer p { width: 100%; }
@@ -144,4 +148,15 @@ footer p { margin-right: auto; }
 }
 @media (max-width: 360px) {
   nav a[lang] { display: none; }
+}
+
+:target { scroll-margin-block-start: 1rem; }
+.steps[hidden] + #example { grid-column: 1 / -1; }
+#example { min-width: 0; }
+#example dd, .install p, .faq p { overflow-wrap: anywhere; }
+#example h3 { text-wrap: pretty; }
+.steps button { min-height: 48px; }
+#copy { min-height: 42px; }
+@media (min-width: 761px) {
+  #example { min-height: 23rem; }
 }
